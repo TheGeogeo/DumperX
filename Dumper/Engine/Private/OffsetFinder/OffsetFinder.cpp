@@ -4,6 +4,7 @@
 #include "OffsetFinder/OffsetFinder.h"
 #include "Unreal/ObjectArray.h"
 
+#include "Logging/Log.h"
 #include "Platform.h"
 
 /* UObject */
@@ -194,7 +195,7 @@ int32_t FindNameOffsetForSomeClass(std::function<bool(int32_t Value)> IsPotentia
 			}
 
 			/* This shouldn't be the case, so log it as an info but continue, as the first offset is still likely the right one. */
-			std::cerr << std::format("Dumper-7: Another [UObject/FField]::Name offset (0x{:04X}) is also considered valid.\n", Info.Offset);
+			Log::Warning("Another [UObject/FField]::Name offset (0x{:04X}) is also considered valid.", Info.Offset);
 		}
 	}
 
@@ -293,7 +294,7 @@ void OffsetFinder::FixupHardcodedOffsets()
 
 		if (IsValidPtr(PossibleNextPtrOrBool0) && IsValidPtr(PossibleNextPtrOrBool1) && IsValidPtr(PossibleNextPtrOrBool2))
 		{
-			std::cerr << "Applying fix to hardcoded offsets \n" << std::endl;
+			Log::Info("Applying fix to hardcoded offsets");
 
 			Settings::Internal::bUseMaskForFieldOwner = true;
 
@@ -1282,7 +1283,7 @@ int32_t OffsetFinder::FindDatatableRowMapOffset()
 
 	if (!DataTable)
 	{
-		std::cerr << "\nDumper-7: [DataTable] Couldn't find \"DataTable\" class, assuming default layout.\n" << std::endl;
+		Log::Warning("[DataTable] Couldn't find \"DataTable\" class, assuming default layout.");
 		return (Off::UObject::Outer + UObjectOuterSize + RowStructSize);
 	}
 
@@ -1290,7 +1291,7 @@ int32_t OffsetFinder::FindDatatableRowMapOffset()
 
 	if (!RowStructProp)
 	{
-		std::cerr << "\nDumper-7: [DataTable] Couldn't find \"RowStruct\" property, assuming default layout.\n" << std::endl;
+		Log::Warning("[DataTable] Couldn't find \"RowStruct\" property, assuming default layout.");
 		return (Off::UObject::Outer + UObjectOuterSize + RowStructSize);
 	}
 

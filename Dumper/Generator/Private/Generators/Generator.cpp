@@ -25,6 +25,8 @@ inline void InitSettings()
 
 void Generator::InitEngineCore()
 {
+	Log::Section("GObjects");
+
 	/* manual override */
 	//ObjectArray::Init(/*GObjects*/, /*Layout = Default*/); // FFixedUObjectArray (UEVersion < UE4.21)
 	//ObjectArray::Init(/*GObjects*/, /*ChunkSize*/, /*Layout = Default*/); // FChunkedFixedUObjectArray (UEVersion >= UE4.21)
@@ -44,19 +46,26 @@ void Generator::InitEngineCore()
 
 	ObjectArray::Init();
 
+	Log::Section("Names");
 	CALL_PLATFORM_SPECIFIC_FUNCTION(FName::Init);
 
+	Log::Section("Offsets");
 	Off::Init();
 	PropertySizes::Init();
 
+	Log::Section("ProcessEvent");
 	CALL_PLATFORM_SPECIFIC_FUNCTION(Off::InSDK::ProcessEvent::InitPE); // Must be at this position, relies on offsets initialized in Off::Init()
 
+	Log::Section("FindFunctionChecked");
 	Off::InSDK::Find::InitFindFunctionChecked();
 
+	Log::Section("GWorld");
 	Off::InSDK::World::InitGWorld(); // Must be at this position, relies on offsets initialized in Off::Init()
 
+	Log::Section("Text");
 	Off::InSDK::Text::InitTextOffsets(); // Must be at this position, relies on offsets initialized in Off::InitPE()
 
+	Log::Section("Engine settings");
 	InitSettings();
 }
 
@@ -129,7 +138,7 @@ bool Generator::SetupDumperFolder()
 				OldFolder += "_OLD";
 			}
 
-			std::cerr << "Folder already exists. Backing up to: " << OldFolder.generic_string() << "\n";
+			Log::Info("Folder already exists. Backing up to: {}", OldFolder.generic_string());
 
 			fs::remove_all(OldFolder);
 			fs::rename(DumperFolder, OldFolder);
@@ -139,8 +148,7 @@ bool Generator::SetupDumperFolder()
 	}
 	catch (const std::filesystem::filesystem_error& fe)
 	{
-		std::cerr << "Could not create required folders! Info: \n";
-		std::cerr << fe.what() << std::endl;
+		Log::Error("Could not create required folders! Info:\n{}", fe.what());
 		return false;
 	}
 
@@ -180,8 +188,7 @@ bool Generator::SetupFolders(std::string& FolderName, fs::path& OutFolder, std::
 	}
 	catch (const std::filesystem::filesystem_error& fe)
 	{
-		std::cerr << "Could not create required folders! Info: \n";
-		std::cerr << fe.what() << std::endl;
+		Log::Error("Could not create required folders! Info:\n{}", fe.what());
 		return false;
 	}
 

@@ -47,6 +47,9 @@
     <ClCompile Include="Utils\Compression\zstd.c">
       <Filter>Utils\Compression</Filter>
     </ClCompile>
+    <ClCompile Include="Utils\Logging\Log.cpp">
+      <Filter>Utils\Logging</Filter>
+    </ClCompile>
     <ClCompile Include="Generator\Private\Generators\DumpspaceGenerator.cpp">
       <Filter>Generator\Private\Generators</Filter>
     </ClCompile>
@@ -137,6 +140,9 @@
     <Filter Include="Utils\Encoding">
       <UniqueIdentifier>{6b25c48b-0bb2-4044-85fc-d02953c8f851}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Utils\Logging">
+      <UniqueIdentifier>{c1f6e0a2-7d3b-4b8e-9f4a-2e5d8c6b1a37}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Platform">
       <UniqueIdentifier>{4dec28e1-d87c-4f69-82ae-603871d83532}</UniqueIdentifier>
     </Filter>
@@ -210,6 +216,9 @@
     </ClInclude>
     <ClInclude Include="Utils\Compression\zstd.h">
       <Filter>Utils\Compression</Filter>
+    </ClInclude>
+    <ClInclude Include="Utils\Logging\Log.h">
+      <Filter>Utils\Logging</Filter>
     </ClInclude>
     <ClInclude Include="Utils\Json\json.hpp">
       <Filter>Utils\Json</Filter>

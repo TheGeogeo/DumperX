@@ -8,6 +8,7 @@
 #include "Wrappers/MemberWrappers.h"
 #include "Managers/MemberManager.h"
 #include "SharedPredefinedMembers.h"
+#include "Logging/Log.h"
 
 #include "../Settings.h"
 
@@ -1969,8 +1970,12 @@ void CppGenerator::Generate()
 
 
 	// Generates all packages and writes them to files
+	Log::SetProgressTotal(static_cast<int32>(PackageManager::GetPackageInfos().size()));
+
 	for (PackageInfoHandle Package : PackageManager::IterateOverPackageInfos())
 	{
+		Log::AdvanceProgress();
+
 		if (Package.IsEmpty())
 			continue;
 
@@ -1988,7 +1993,7 @@ void CppGenerator::Generate()
 			ClassesFile = StreamType(Subfolder / (U8FileName + u8"_classes.hpp"));
 
 			if (!ClassesFile.is_open())
-				std::cerr << "Error opening file \"" << (FileName + "_classes.hpp") << "\"" << std::endl;
+				Log::Error("Error opening file \"{}\"", FileName + "_classes.hpp");
 
 			WriteFileHead(ClassesFile, Package, EFileType::Classes);
 
@@ -2001,7 +2006,7 @@ void CppGenerator::Generate()
 			StructsFile = StreamType(Subfolder / (U8FileName + u8"_structs.hpp"));
 
 			if (!StructsFile.is_open())
-				std::cerr << "Error opening file \"" << (FileName + "_structs.hpp") << "\"" << std::endl;
+				Log::Error("Error opening file \"{}\"", FileName + "_structs.hpp");
 
 			WriteFileHead(StructsFile, Package, EFileType::Structs);
 
@@ -2014,7 +2019,7 @@ void CppGenerator::Generate()
 			ParametersFile = StreamType(Subfolder / (U8FileName + u8"_parameters.hpp"));
 
 			if (!ParametersFile.is_open())
-				std::cerr << "Error opening file \"" << (FileName + "_parameters.hpp") << "\"" << std::endl;
+				Log::Error("Error opening file \"{}\"", FileName + "_parameters.hpp");
 
 			WriteFileHead(ParametersFile, Package, EFileType::Parameters);
 		}
@@ -2024,7 +2029,7 @@ void CppGenerator::Generate()
 			FunctionsFile = StreamType(Subfolder / (U8FileName + u8"_functions.cpp"));
 
 			if (!FunctionsFile.is_open())
-				std::cerr << "Error opening file \"" << (FileName + "_functions.cpp") << "\"" << std::endl;
+				Log::Error("Error opening file \"{}\"", FileName + "_functions.cpp");
 
 			WriteFileHead(FunctionsFile, Package, EFileType::Functions);
 		}

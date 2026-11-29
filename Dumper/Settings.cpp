@@ -7,6 +7,7 @@
 
 #include "Unreal/UnrealObjects.h"
 #include "Unreal/ObjectArray.h"
+#include "Logging/Log.h"
 
 #pragma comment(lib, "Shell32.lib")
 #pragma comment(lib, "Ole32.lib")
@@ -17,14 +18,14 @@ void Settings::InitWeakObjectPtrSettings()
 
 	if (!LoadAsset)
 	{
-		std::cerr << "\nDumper-7: 'LoadAsset' wasn't found, could not determine value for 'bIsWeakObjectPtrWithoutTag'!\n" << std::endl;
+		Log::Warning("'LoadAsset' wasn't found, could not determine value for 'bIsWeakObjectPtrWithoutTag'!");
 		return;
 	}
 
 	const UEProperty Asset = LoadAsset.FindMember("Asset", EClassCastFlags::SoftObjectProperty);
 	if (!Asset)
 	{
-		std::cerr << "\nDumper-7: 'Asset' wasn't found, could not determine value for 'bIsWeakObjectPtrWithoutTag'!\n" << std::endl;
+		Log::Warning("'Asset' wasn't found, could not determine value for 'bIsWeakObjectPtrWithoutTag'!");
 		return;
 	}
 
@@ -45,7 +46,7 @@ void Settings::InitLargeWorldCoordinateSettings()
 
 	if (!FVectorStruct) [[unlikely]]
 	{
-		std::cerr << "\nSomething went horribly wrong, FVector wasn't even found!\n\n" << std::endl;
+		Log::Error("Something went horribly wrong, FVector wasn't even found!");
 		return;
 	}
 
@@ -53,7 +54,7 @@ void Settings::InitLargeWorldCoordinateSettings()
 
 	if (!XProperty) [[unlikely]]
 	{
-		std::cerr << "\nSomething went horribly wrong, FVector::X wasn't even found!\n\n" << std::endl;
+		Log::Error("Something went horribly wrong, FVector::X wasn't even found!");
 		return;
 	}
 
@@ -70,14 +71,14 @@ void Settings::InitObjectPtrPropertySettings()
 	if (!ObjectPtrPropertyClass)
 	{
 		// The class doesn't exist, this so FieldPathProperty couldn't have been replaced with ObjectPtrProperty
-		std::cerr << std::format("\nDumper-7: bIsObjPtrInsteadOfFieldPathProperty = {}\n", Settings::Internal::bIsObjPtrInsteadOfFieldPathProperty) << std::endl;
+		Log::Info("bIsObjPtrInsteadOfFieldPathProperty = {}", Settings::Internal::bIsObjPtrInsteadOfFieldPathProperty);
 		Settings::Internal::bIsObjPtrInsteadOfFieldPathProperty = false;
 		return;
 	}
 
 	Settings::Internal::bIsObjPtrInsteadOfFieldPathProperty = ObjectPtrPropertyClass.GetDefaultObject().IsA(EClassCastFlags::FieldPathProperty);
 
-	std::cerr << std::format("\nDumper-7: bIsObjPtrInsteadOfFieldPathProperty = {}\n", Settings::Internal::bIsObjPtrInsteadOfFieldPathProperty) << std::endl;
+	Log::Info("bIsObjPtrInsteadOfFieldPathProperty = {}", Settings::Internal::bIsObjPtrInsteadOfFieldPathProperty);
 }
 
 void Settings::InitArrayDimSizeSettings()
@@ -100,14 +101,14 @@ void Settings::InitArrayDimSizeSettings()
 			if (Property.GetArrayDim() >= 0x000F0001)
 			{
 				Settings::Internal::bUseUint8ArrayDim = true;
-				std::cerr << std::format("\nDumper-7: bUseUint8ArrayDim = {}\n", Settings::Internal::bUseUint8ArrayDim) << std::endl;
+				Log::Info("bUseUint8ArrayDim = {}", Settings::Internal::bUseUint8ArrayDim);
 				return;
 			}
 		}
 	}
 
 	Settings::Internal::bUseUint8ArrayDim = false;
-	std::cerr << std::format("\nDumper-7: bUseUint8ArrayDim = {}\n", Settings::Internal::bUseUint8ArrayDim) << std::endl;
+	Log::Info("bUseUint8ArrayDim = {}", Settings::Internal::bUseUint8ArrayDim);
 }
 
 static void InitDefaultSDKGenerationPath()
@@ -139,6 +140,8 @@ void Settings::Config::Load()
 {
 	namespace fs = std::filesystem;
 
+	Log::Section("Config");
+
 	InitDefaultSDKGenerationPath();
 
 	// Try local Dumper-7.ini
@@ -167,7 +170,7 @@ void Settings::Config::Load()
 
 	if (strcmp(SDKNamespace, "SDK") != 0)
 	{
-		std::cerr << "Using custom namespace: " << SDKNamespaceName << "\n";
+		Log::Info("Using custom namespace: {}", SDKNamespaceName);
 	}
 
 	// Check for output path override
@@ -194,16 +197,15 @@ void Settings::Config::Load()
 			if (!ec) 
 			{
 				// Report the absolute path to the user
-				std::cerr << "SDK Generation Path: " << SDKCanonicalPath.string().c_str() << "\n";
+				Log::Info("SDK Generation Path: {}", SDKCanonicalPath.string());
 				// Only actually set the SDKGenerationPath if it is valid
 				Settings::Generator::SDKGenerationPath = SDKCanonicalPath.string();
 			}
 		}
 		catch (const std::filesystem::filesystem_error& fe)
 		{
-			std::cerr << "Invalid SDK Generation Path: \n";
-			std::cerr << fe.what() << std::endl;
-			std::cerr << "Falling back to default path: " << Settings::Generator::SDKGenerationPath << " \n";
+			Log::Error("Invalid SDK Generation Path:\n{}", fe.what());
+			Log::Warning("Falling back to default path: {}", Settings::Generator::SDKGenerationPath);
 		}
 	}
 	
@@ -217,7 +219,7 @@ void Settings::Config::Load()
 			SleepTimeout *= 1000;
 		}
 
-		std::cerr << "Sleep Timeout: " << std::dec << SleepTimeout << "ms" << "\n";
+		Log::Info("Sleep Timeout: {}ms", SleepTimeout);
 	}
 
 	// DumpKey takes VK Scancodes as integers
@@ -230,7 +232,7 @@ void Settings::Config::Load()
 		LONG lParamValue = MapVirtualKeyA(DumpKey, MAPVK_VK_TO_VSC) << 16;
 		if (GetKeyNameTextA(lParamValue, KeyName, sizeof(KeyName)) != 0) 
 		{
-			std::cerr << "Press " << KeyName << " to begin dump." << "\n";
+			Log::Prompt("Press {} to begin dump.", KeyName);
 		}
 	}
 
@@ -252,24 +254,14 @@ void Settings::Config::Load()
 	bShouldAutoUnload = GetPrivateProfileIntA("Settings", "ShouldAutoUnload", bShouldAutoUnload, ConfigPath) != 0;
 	Settings::Debug::bExecuteSDKTestScript = GetPrivateProfileIntA("Settings", "ExecuteSDKTestScript", Settings::Debug::bExecuteSDKTestScript, ConfigPath) != 0;
 
-	char LogFilePath[256] = {};
-	GetPrivateProfileStringA("Settings", "LogFilePath", "", LogFilePath, sizeof(LogFilePath), ConfigPath);
+	char LogPath[256] = {};
+	GetPrivateProfileStringA("Settings", "LogFilePath", "", LogPath, sizeof(LogPath), ConfigPath);
 
-	if (LogFilePath[0] != '\0')
+	/* Opened by Log::OpenFile(), which also reports a failure. */
+	if (LogPath[0] != '\0')
 	{
-		std::cerr << "Log File Path: " << LogFilePath << "\n";
-
-		FILE* LogFile = nullptr;
-		if (freopen_s(&LogFile, LogFilePath, "w", stderr) != 0)
-		{
-			freopen_s(&LogFile, "CONOUT$", "w", stderr);
-			std::cerr.clear();
-			std::cerr << "Failed to open log file, logging to console instead.\n";
-		}
-		else
-		{
-			bIsLoggingToFile = true;
-		}
+		Log::Info("Log File Path: {}", LogPath);
+		LogFilePath = LogPath;
 	}
 }
 
@@ -297,7 +289,7 @@ void Settings::Config::DelayDumperStart()
 			const auto ElapsedTime = std::chrono::duration<double, std::milli>(Now - DelayStartTime); 
 			if (ElapsedTime.count() > SleepTimeout) 
 			{
-				std::cerr << "Sleep Timeout exceeded, proceeding with dump...\n"; 
+				Log::Info("Sleep Timeout exceeded, proceeding with dump...");
 				return;
 			}
 		}

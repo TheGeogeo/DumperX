@@ -26,8 +26,8 @@ namespace Settings
 		/* Whether to unload the dumper after generation instead of waiting for F6. */
 		inline bool bShouldAutoUnload = false;
 
-		/* Set when 'LogFilePath' redirects the output to a file. */
-		inline bool bIsLoggingToFile = false;
+		/* 'LogFilePath': the output is also written to this file. Empty = console only. */
+		inline std::string LogFilePath = "";
 
 		/* Multi-capture: capture the game's types at several game states (CaptureKey), then generate one SDK from all captures (GenerateKey). */
 		enum class EMultiCaptureMode : int
@@ -135,7 +135,7 @@ R"(
 		inline constexpr bool bShouldGenerateSDKCompilationTestScript = false;
 
 		/* Whether to execute the SDK compilation test script after generation. */
-		inline bool bExecuteSDKTestScript = true;
+		inline bool bExecuteSDKTestScript = false;
 
 		/* Generates a dedicated file defining macros for static asserts (Make sure InlineAssertions are off) */
 		inline constexpr bool bGenerateAssertionFile = true;

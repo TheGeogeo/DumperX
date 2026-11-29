@@ -90,11 +90,11 @@ You can optionally dynamically change settings through a `Dumper-7.ini` file, in
   - Paths are relative to game executable unless you use an absolute path including drive letter.
   - Use `..` to access parent directories. Do not include quotes.
 - **LogFilePath:**
-  - Write the dumper's output to this file instead of the console.
+  - Also write the dumper's output to this file. The console still shows it, and the file starts with the lines printed before the ini was read.
 - **ShouldAutoUnload:**
   - If non-zero the dumper unloads itself after generation, instead of waiting for F6.
 - **ExecuteSDKTestScript:**
-  - Overrides `Settings::Debug::bExecuteSDKTestScript`. If non-zero the SDK compilation test script is executed after generation.
+  - Overrides `Settings::Debug::bExecuteSDKTestScript` (off by default). If non-zero the SDK compilation test script is executed after generation.
 - **MultiCapture:**
   - `2` (default): ask in the console when the dumper starts. Press `CaptureKey` for multi-capture, or `GenerateKey` for a normal dump.
   - `1`: always use multi-capture. `0`: never, the dumper behaves as before (SleepTimeout and DumpKey apply).

@@ -1,4 +1,5 @@
 #include "HashStringTable.h"
+#include "Logging/Log.h"
 
 
 #pragma warning(suppress: 26495)
@@ -169,7 +170,7 @@ inline std::pair<HashStringTableIndex, bool> HashStringTable::FindOrAdd(const Ch
 
     if (!Str || Length <= 0 || Length > StringEntry::MaxStringLength)
     {
-        std::cerr << std::format("Error on line {{{:d}}}: {}\n", __LINE__, !Str ? "!Str" : Length <= 0 ? "Length <= 0" : "Length > MaxStringLength") << std::endl;
+        Log::Error("Error on line {{{:d}}}: {}", __LINE__, !Str ? "!Str" : Length <= 0 ? "Length <= 0" : "Length > MaxStringLength");
         return { HashStringTableIndex(-1), false };
     }
 
@@ -227,15 +228,11 @@ void HashStringTable::DebugPrintStats() const
         TotalMemoryUsed += Bucket.Size;
         TotalMemoryAllocated += Bucket.SizeMax;
 
-        std::cerr << std::format("Bucket[{:02d}] = {{ Data = {:p}, Size = {:05X}, SizeMax = {:05X} }}\n", i, static_cast<void*>(Bucket.Data), Bucket.Size, Bucket.SizeMax);
+        Log::Info("Bucket[{:02d}] = {{ Data = {:p}, Size = {:05X}, SizeMax = {:05X} }}", i, static_cast<void*>(Bucket.Data), Bucket.Size, Bucket.SizeMax);
     }
 
-    std::cerr << std::endl;
-
-    std::cerr << std::format("TotalMemoryUsed: {:X}\n", TotalMemoryUsed);
-    std::cerr << std::format("TotalMemoryAllocated: {:X}\n", TotalMemoryAllocated);
-    std::cerr << std::format("Percentage of allocation in use: {:.3f}\n", static_cast<double>(TotalMemoryUsed) / TotalMemoryAllocated);
-
-    std::cerr << "\n" << std::endl;
+    Log::Info("TotalMemoryUsed: {:X}", TotalMemoryUsed);
+    Log::Info("TotalMemoryAllocated: {:X}", TotalMemoryAllocated);
+    Log::Info("Percentage of allocation in use: {:.3f}", static_cast<double>(TotalMemoryUsed) / TotalMemoryAllocated);
 }
 

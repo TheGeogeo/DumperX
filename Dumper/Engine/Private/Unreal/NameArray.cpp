@@ -4,6 +4,7 @@
 #include "Unreal/ObjectArray.h"
 #include "Unreal/NameArray.h"
 
+#include "Logging/Log.h"
 #include "Platform.h"
 #include "Architecture.h"
 
@@ -73,7 +74,7 @@ void FNameEntry::Init(const uint8_t* FirstChunkPtr, int64 NameEntryStringOffset)
 
 		if (FNameEntryLengthShiftCount == MaxAllowedShiftCount)
 		{
-			std::cerr << "\nDumper-7: Error, couldn't get FNameEntryLengthShiftCount!\n" << std::endl;
+			Log::Error("Couldn't get FNameEntryLengthShiftCount!");
 			GetStr = [](uint8* NameEntry) -> std::wstring { return L"Invalid FNameEntryLengthShiftCount!"; };
 			return;
 		}
@@ -573,21 +574,21 @@ bool NameArray::TryInit(bool bIsTestOnly)
 
 	if (CALL_PLATFORM_SPECIFIC_FUNCTION(NameArray::TryFindNameArray))
 	{
-		std::cerr << std::format("Found 'TNameEntryArray GNames' at offset 0x{:X}\n", Off::InSDK::NameArray::GNames) << std::endl;
+		Log::Success("Found 'TNameEntryArray GNames' at offset 0x{:X}", Off::InSDK::NameArray::GNames);
 		GNamesAddress = *reinterpret_cast<uint8**>(ImageBase + Off::InSDK::NameArray::GNames);// Derefernce
 		Settings::Internal::bUseNamePool = false;
 		bFoundNameArray = true;
 	}
 	else if (CALL_PLATFORM_SPECIFIC_FUNCTION(NameArray::TryFindNamePoolLazyInit))
 	{
-		std::cerr << std::format("Found 'FNamePool GNames' (lazy-init) at offset 0x{:X}\n", Off::InSDK::NameArray::GNames) << std::endl;
+		Log::Success("Found 'FNamePool GNames' (lazy-init) at offset 0x{:X}", Off::InSDK::NameArray::GNames);
 		GNamesAddress = reinterpret_cast<uint8*>(ImageBase + Off::InSDK::NameArray::GNames);
 		Settings::Internal::bUseNamePool = true;
 		bFoundnamePool = true;
 	}
 	else if (CALL_PLATFORM_SPECIFIC_FUNCTION(NameArray::TryFindNamePool))
 	{
-		std::cerr << std::format("Found 'FNamePool GNames' at offset 0x{:X}\n", Off::InSDK::NameArray::GNames) << std::endl;
+		Log::Success("Found 'FNamePool GNames' at offset 0x{:X}", Off::InSDK::NameArray::GNames);
 		GNamesAddress = reinterpret_cast<uint8*>(ImageBase + Off::InSDK::NameArray::GNames); // No derefernce
 		Settings::Internal::bUseNamePool = true;
 		bFoundnamePool = true;
@@ -595,7 +596,7 @@ bool NameArray::TryInit(bool bIsTestOnly)
 
 	if (!bFoundNameArray && !bFoundnamePool)
 	{
-		std::cerr << "\n\nCould not find GNames!\n\n" << std::endl;
+		Log::Error("Could not find GNames!");
 		return false;
 	}
 
@@ -617,7 +618,7 @@ bool NameArray::TryInit(bool bIsTestOnly)
 		return true;
 	}
 
-	std::cerr << "The address that was found couldn't be used by the generator, this might be due to GNames-encryption.\n" << std::endl;
+	Log::Error("The address that was found couldn't be used by the generator, this might be due to GNames-encryption.");
 
 	return false;
 }
@@ -639,14 +640,14 @@ bool NameArray::TryInit(int32 OffsetOverride, bool bIsNamePool, const char* cons
 
 	if (bIsNameArrayOverride)
 	{
-		std::cerr << std::format("Overwrote offset: 'TNameEntryArray GNames' set as offset 0x{:X}\n", Off::InSDK::NameArray::GNames) << std::endl;
+		Log::Success("Overwrote offset: 'TNameEntryArray GNames' set as offset 0x{:X}", Off::InSDK::NameArray::GNames);
 		GNamesAddress = *reinterpret_cast<uint8**>(ImageBase + Off::InSDK::NameArray::GNames);// Derefernce
 		Settings::Internal::bUseNamePool = false;
 		bFoundNameArray = true;
 	}
 	else if (bIsNamePoolOverride)
 	{
-		std::cerr << std::format("Overwrote offset: 'FNamePool GNames' set as offset 0x{:X}\n", Off::InSDK::NameArray::GNames) << std::endl;
+		Log::Success("Overwrote offset: 'FNamePool GNames' set as offset 0x{:X}", Off::InSDK::NameArray::GNames);
 		GNamesAddress = reinterpret_cast<uint8*>(ImageBase + Off::InSDK::NameArray::GNames); // No derefernce
 		Settings::Internal::bUseNamePool = true;
 		bFoundnamePool = true;
@@ -654,7 +655,7 @@ bool NameArray::TryInit(int32 OffsetOverride, bool bIsNamePool, const char* cons
 
 	if (!bFoundNameArray && !bFoundnamePool)
 	{
-		std::cerr << "\n\nCould not find GNames!\n\n" << std::endl;
+		Log::Error("Could not find GNames!");
 		return false;
 	}
 
@@ -673,7 +674,7 @@ bool NameArray::TryInit(int32 OffsetOverride, bool bIsNamePool, const char* cons
 		return true;
 	}
 
-	std::cerr << "The address was overwritten, but couldn't be used. This might be due to GNames-encryption.\n" << std::endl;
+	Log::Error("The address was overwritten, but couldn't be used. This might be due to GNames-encryption.");
 
 	return false;
 }
@@ -686,24 +687,24 @@ bool NameArray::SetGNamesWithoutCommitting()
 
 	if (CALL_PLATFORM_SPECIFIC_FUNCTION(NameArray::TryFindNameArray))
 	{
-		std::cerr << std::format("Found 'TNameEntryArray GNames' at offset 0x{:X}\n", Off::InSDK::NameArray::GNames) << std::endl;
+		Log::Success("Found 'TNameEntryArray GNames' at offset 0x{:X}", Off::InSDK::NameArray::GNames);
 		Settings::Internal::bUseNamePool = false;
 		return true;
 	}
 	else if (CALL_PLATFORM_SPECIFIC_FUNCTION(NameArray::TryFindNamePoolLazyInit))
 	{
-		std::cerr << std::format("Found 'FNamePool GNames' (lazy-init) at offset 0x{:X}\n", Off::InSDK::NameArray::GNames) << std::endl;
+		Log::Success("Found 'FNamePool GNames' (lazy-init) at offset 0x{:X}", Off::InSDK::NameArray::GNames);
 		Settings::Internal::bUseNamePool = true;
 		return true;
 	}
 	else if (CALL_PLATFORM_SPECIFIC_FUNCTION(NameArray::TryFindNamePool))
 	{
-		std::cerr << std::format("Found 'FNamePool GNames' at offset 0x{:X}\n", Off::InSDK::NameArray::GNames) << std::endl;
+		Log::Success("Found 'FNamePool GNames' at offset 0x{:X}", Off::InSDK::NameArray::GNames);
 		Settings::Internal::bUseNamePool = true;
 		return true;
 	}
 
-	std::cerr << "\n\nCould not find GNames!\n\n" << std::endl;
+	Log::Error("Could not find GNames!");
 	return false;
 }
 
@@ -743,7 +744,7 @@ void NameArray::PostInit()
 		}
 		Off::InSDK::NameArray::FNamePoolBlockOffsetBits = NameArray::FNameBlockOffsetBits;
 
-		std::cerr << "NameArray::FNameBlockOffsetBits: 0x" << std::hex << NameArray::FNameBlockOffsetBits << "\n" << std::endl;
+		Log::Info("NameArray::FNameBlockOffsetBits: 0x{:X}", NameArray::FNameBlockOffsetBits);
 	}
 }
 

@@ -3,6 +3,7 @@
 #include "Unreal/UnrealObjects.h"
 #include "Unreal/ObjectArray.h"
 #include "OffsetFinder/Offsets.h"
+#include "Logging/Log.h"
 
 
 void* UEFFieldClass::GetAddress()
@@ -505,7 +506,7 @@ std::vector<std::pair<FName, int64>> UEEnum::GetNameValuePairs() const
 		if (!bIsNamesPtrTagged)
 		{
 			/* StaticNamesUTF8 is not supported yet. See: https://github.com/EpicGames/UnrealEngine/blob/ue5-main/Engine/Source/Runtime/CoreUObject/Public/UObject/Class.h#L3408*/
-			std::cerr << "Dumper-7 [UEEnum::GetNameValuePairs()]: UEnum::Names pointer is tagged! This is not supported yet!" << std::endl;
+			Log::Error("UEEnum::GetNameValuePairs(): UEnum::Names pointer is tagged! This is not supported yet!");
 			Sleep(100'000);
 			exit(1);
 		}

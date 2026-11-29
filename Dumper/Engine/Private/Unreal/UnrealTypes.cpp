@@ -6,6 +6,7 @@
 
 #include "Encoding/UnicodeNames.h"
 
+#include "Logging/Log.h"
 #include "Architecture.h"
 
 
@@ -180,7 +181,7 @@ void FName::Init_Windows(bool bForceGNames)
 		}
 	}
 
-	std::cerr << std::format("Found FName::{} at Offset 0x{:X}\n\n", (Off::InSDK::Name::bIsUsingAppendStringOverToString ? "AppendString" : "ToString"), Off::InSDK::Name::AppendNameToString);
+	Log::Success("Found FName::{} at Offset 0x{:X}", (Off::InSDK::Name::bIsUsingAppendStringOverToString ? "AppendString" : "ToString"), Off::InSDK::Name::AppendNameToString);
 
 	/* Initialize GNames offset without committing to use GNames during the dumping process or in the SDK */
 	NameArray::SetGNamesWithoutCommitting();
@@ -245,7 +246,7 @@ void FName::Init(int32 OverrideOffset, EOffsetOverrideType OverrideType, bool bI
 		return OutputString;
 	};
 
-	std::cerr << std::format("Manual-Override: FName::{} --> Offset 0x{:X}\n\n", (Off::InSDK::Name::bIsUsingAppendStringOverToString ? "AppendString" : "ToString"), Off::InSDK::Name::AppendNameToString);
+	Log::Success("Manual-Override: FName::{} --> Offset 0x{:X}", (Off::InSDK::Name::bIsUsingAppendStringOverToString ? "AppendString" : "ToString"), Off::InSDK::Name::AppendNameToString);
 }
 
 

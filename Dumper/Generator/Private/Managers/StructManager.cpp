@@ -1,5 +1,6 @@
 #include "Unreal/ObjectArray.h"
 #include "Managers/StructManager.h"
+#include "Logging/Log.h"
 
 StructInfoHandle::StructInfoHandle(const StructInfo& InInfo)
 	: Info(&InInfo)
@@ -226,7 +227,7 @@ void StructManager::InitSizesAndIsFinal()
 
 			if (It == StructInfoOverrides.end())
 			{
-				std::cerr << "\n\n\nDumper-7: Error, struct wasn't found in 'StructInfoOverrides'! Exiting...\n\n\n" << std::endl;
+				Log::Error("Struct wasn't found in 'StructInfoOverrides'! Exiting...");
 				Sleep(10000);
 				exit(1);
 			}

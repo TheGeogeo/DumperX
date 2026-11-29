@@ -12,6 +12,7 @@
 
 #include "Generators/Generator.h"
 #include "Unreal/Snapshot.h"
+#include "Logging/Log.h"
 
 enum class EFortToastType : uint8
 {
@@ -52,20 +53,6 @@ private:
 	}
 };
 
-/* Messages that ask the user for a key press: with 'LogFilePath' the output goes to a file, so they are also written to the console. */
-static void PrintUserMessage(const std::string& Message)
-{
-	std::cerr << Message;
-
-	if (!Settings::Config::bIsLoggingToFile)
-		return;
-
-	static const HANDLE Console = CreateFileA("CONOUT$", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
-
-	DWORD NumWritten = 0;
-	WriteConsoleA(Console, Message.data(), static_cast<DWORD>(Message.size()), &NumWritten, nullptr);
-}
-
 static std::string GetKeyName(int VirtualKey)
 {
 	char KeyName[64] = {};
@@ -82,8 +69,8 @@ static bool AskForMultiCapture()
 	const std::string CaptureKeyName = GetKeyName(Settings::Config::CaptureKey);
 	const std::string GenerateKeyName = GetKeyName(Settings::Config::GenerateKey);
 
-	PrintUserMessage(std::format("\nUse multi-capture? Press {} for yes (capture several game states, then generate one SDK), or {} for no (normal dump).\n", CaptureKeyName, GenerateKeyName));
-	PrintUserMessage("Set 'MultiCapture=0' (no) or 'MultiCapture=1' (yes) in Dumper-7.ini to skip this question.\n\n");
+	Log::Prompt("Use multi-capture? Press {} for yes (capture several game states, then generate one SDK), or {} for no (normal dump).", CaptureKeyName, GenerateKeyName);
+	Log::Info("Set 'MultiCapture=0' (no) or 'MultiCapture=1' (yes) in Dumper-7.ini to skip this question.");
 
 	FKeyPress Yes(Settings::Config::CaptureKey);
 	FKeyPress No(Settings::Config::GenerateKey);
@@ -119,10 +106,12 @@ static void WaitForCaptures()
 	const std::string CaptureKeyName = GetKeyName(Settings::Config::CaptureKey);
 	const std::string GenerateKeyName = GetKeyName(Settings::Config::GenerateKey);
 
-	if (Settings::Config::CaptureKey == Settings::Config::GenerateKey)
-		PrintUserMessage("Warning: 'CaptureKey' and 'GenerateKey' are the same key, set different keys in Dumper-7.ini.\n");
+	Log::Section("Multi-capture");
 
-	PrintUserMessage(std::format("Multi-capture: press {} in each game state to capture (menu, maps, ...), then {} to generate the SDK.\n\n", CaptureKeyName, GenerateKeyName));
+	if (Settings::Config::CaptureKey == Settings::Config::GenerateKey)
+		Log::Warning("'CaptureKey' and 'GenerateKey' are the same key, set different keys in Dumper-7.ini.");
+
+	Log::Prompt("Press {} in each game state to capture (menu, maps, ...), then {} to generate the SDK.", CaptureKeyName, GenerateKeyName);
 
 	FKeyPress Capture(Settings::Config::CaptureKey);
 	FKeyPress Generate(Settings::Config::GenerateKey);
@@ -136,14 +125,17 @@ static void WaitForCaptures()
 		{
 			Generator::InitEngineCore();
 			bIsEngineCoreInitialized = true;
+
+			/* The engine core printed its own sections. */
+			Log::Section("Multi-capture");
 		}
 
 		const auto CaptureStartTime = std::chrono::high_resolution_clock::now();
 		const Snapshot::FCaptureResult Result = Snapshot::Capture();
 		const std::chrono::duration<double, std::milli> CaptureTime = std::chrono::high_resolution_clock::now() - CaptureStartTime;
 
-		PrintUserMessage(std::format("Captured {} new objects ({} in total, {} MB) in {:.0f}ms.\n", Result.NumNewObjects, Result.NumObjects, Result.MemoryUsage / (1024 * 1024), CaptureTime.count()));
-		PrintUserMessage(std::format("Press {} to capture another game state, or {} to generate the SDK.\n\n", CaptureKeyName, GenerateKeyName));
+		Log::Success("Captured {} new objects ({} in total, {} MB) in {:.0f}ms.", Result.NumNewObjects, Result.NumObjects, Result.MemoryUsage / (1024 * 1024), CaptureTime.count());
+		Log::Prompt("Press {} to capture another game state, or {} to generate the SDK.", CaptureKeyName, GenerateKeyName);
 	};
 
 	while (true)
@@ -165,16 +157,13 @@ static void WaitForCaptures()
 
 DWORD MainThread(HMODULE Module)
 {
-	AllocConsole();
-	FILE* Dummy;
-	freopen_s(&Dummy, "CONIN$", "r", stdin);
-	freopen_s(&Dummy, "CONOUT$", "w", stderr);
-	std::cerr.clear(); // clear internal error flags on cerr after redirect
-	std::cerr << std::boolalpha << std::hex;
-
-	std::cerr << "Initializing [Dumper-7]\n";
+	Log::Init();
+	std::cerr << std::boolalpha << std::hex; // Format of the lines still written to std::cerr, which the logger captures
 
 	Settings::Config::Load();
+	Log::OpenFile(Settings::Config::LogFilePath);
+
+	Log::Section("Start");
 
 	const bool bUseMultiCapture = ShouldUseMultiCapture();
 
@@ -187,29 +176,38 @@ DWORD MainThread(HMODULE Module)
 		Settings::Config::DelayDumperStart();
 	}
 
-	std::cerr << "Started Generation [Dumper-7]!\n";
+	Log::Milestone(Log::ELevel::Success, "Started Generation [Dumper-7]!");
 	auto DumpStartTime = std::chrono::high_resolution_clock::now();
 
 	if (bUseMultiCapture)
 	{
+		Log::Section("SDK");
+
 		/* Calls game functions (ProcessEvent), so it runs on the game's objects before the switch to the captured copies. */
 		FetchGameNameAndVersion();
 
 		Snapshot::Activate();
+
+		Log::FStep AnalysisStep("Analysis");
 		Generator::InitInternal();
 	}
 	else
 	{
 		Generator::InitEngineCore();
-		Generator::InitInternal();
+
+		Log::Section("SDK");
+
+		{
+			Log::FStep AnalysisStep("Analysis");
+			Generator::InitInternal();
+		}
 
 		FetchGameNameAndVersion();
 	}
 
-	std::cerr << "GameName: " << Settings::Generator::GameName << "\n";
-	std::cerr << "GameVersion: " << Settings::Generator::GameVersion << "\n\n";
-
-	std::cerr << "FolderName: " << (Settings::Generator::GameVersion + '-' + Settings::Generator::GameName) << "\n\n";
+	Log::Info("GameName: {}", Settings::Generator::GameName);
+	Log::Info("GameVersion: {}", Settings::Generator::GameVersion);
+	Log::Info("FolderName: {}", Settings::Generator::GameVersion + '-' + Settings::Generator::GameName);
 
 	Generator::Generate<CppGenerator>();
 	Generator::Generate<MappingGenerator>();
@@ -220,7 +218,7 @@ DWORD MainThread(HMODULE Module)
 
 	std::chrono::duration<double, std::milli> DumpTime = DumpFinishTime - DumpStartTime;
 
-	std::cerr << "\n\nGenerating SDK took (" << DumpTime.count() << "ms)\n\n\n";
+	Log::Milestone(Log::ELevel::Success, std::format("Generating SDK took ({:.1f}ms)", DumpTime.count()));
 
 	if (Settings::Debug::bExecuteSDKTestScript)
 	{
@@ -228,20 +226,18 @@ DWORD MainThread(HMODULE Module)
 		CppGenerator::ExecuteSDKCompilationTestScript();
 	}
 
-	std::cerr << "\n\nPress F6 to unload\n\n\n";
+	Log::WriteIssueSummary();
+	Log::Prompt("Press F6 to unload");
+
+	/* The "pressed since the last call" bit of GetAsyncKeyState() can be taken by another caller, so F6 was sometimes missed. */
+	FKeyPress Unload(VK_F6);
 
 	while (true)
 	{
-		if (GetAsyncKeyState(VK_F6) & 1 || Settings::Config::bShouldAutoUnload)
+		if (Unload.WasPressed() || Settings::Config::bShouldAutoUnload)
 		{
-			std::cerr << "\nUnloaded [Dumper-7]\n";
-
-			fclose(stderr);
-			if (Dummy) 
-			{
-				fclose(Dummy);
-			}
-			FreeConsole();
+			Log::Info("Unloaded [Dumper-7]");
+			Log::Shutdown();
 
 			FreeLibraryAndExitThread(Module, 0);
 		}

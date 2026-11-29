@@ -1,5 +1,4 @@
 
-#include <iostream>
 #include <fstream>
 #include <format>
 #include <filesystem>
@@ -7,6 +6,7 @@
 #include "Unreal/ObjectArray.h"
 #include "OffsetFinder/Offsets.h"
 #include "Utils.h"
+#include "Logging/Log.h"
 
 #include "Platform.h"
 
@@ -197,7 +197,7 @@ void ObjectArray::InitializeFUObjectItem(uint8_t* FirstItemPtr)
 	Off::InSDK::ObjArray::FUObjectItemInitialOffset = FUObjectItemInitialOffset;
 	Off::InSDK::ObjArray::FUObjectItemSize = SizeOfFUObjectItem;
 
-	std::cerr << "Off::InSDK::ObjArray::FUObjectItemSize: " << Off::InSDK::ObjArray::FUObjectItemSize << "\n" << std::endl;
+	Log::Info("Off::InSDK::ObjArray::FUObjectItemSize: 0x{:X}", Off::InSDK::ObjArray::FUObjectItemSize);
 }
 
 void ObjectArray::InitDecryption(uint8_t* (*DecryptionFunction)(void* ObjPtr), const char* DecryptionLambdaAsStr)
@@ -212,8 +212,7 @@ void ObjectArray::Init(bool bScanAllMemory, const char* const ModuleName)
 {
 	if (!bScanAllMemory)
 	{
-		std::cerr << "\nDumper-7 by me, you & him\n\n\n";
-		std::cerr << "Searching for GObjects...\n\n";
+		Log::Info("Searching for GObjects...");
 	}
 
 	auto MatchesAnyLayout = []<typename ArrayLayoutType, size_t Size>(const std::array<ArrayLayoutType, Size>& ObjectArrayLayouts, uintptr_t Address)
@@ -279,7 +278,7 @@ void ObjectArray::Init(bool bScanAllMemory, const char* const ModuleName)
 
 			Off::InSDK::ObjArray::GObjects = Platform::GetOffset(GObjectsAddress);
 
-			std::cerr << "Found FFixedUObjectArray GObjects at offset 0x" << std::hex << Off::InSDK::ObjArray::GObjects << "\n\n";
+			Log::Success("Found FFixedUObjectArray GObjects at offset 0x{:X}", Off::InSDK::ObjArray::GObjects);
 
 			ByIndex = [](void* ObjectsArray, int32 Index, uint32 FUObjectItemSize, uint32 FUObjectItemOffset, uint32 PerChunk) -> void*
 			{
@@ -307,7 +306,7 @@ void ObjectArray::Init(bool bScanAllMemory, const char* const ModuleName)
 
 			Off::InSDK::ObjArray::GObjects = Platform::GetOffset(GObjectsAddress);
 
-			std::cerr << "Found FChunkedFixedUObjectArray GObjects at offset 0x" << std::hex << Off::InSDK::ObjArray::GObjects << "\n\n";
+			Log::Success("Found FChunkedFixedUObjectArray GObjects at offset 0x{:X}", Off::InSDK::ObjArray::GObjects);
 
 			ByIndex = [](void* ObjectsArray, int32 Index, uint32 FUObjectItemSize, uint32 FUObjectItemOffset, uint32 PerChunk) -> void*
 			{
@@ -341,7 +340,7 @@ void ObjectArray::Init(bool bScanAllMemory, const char* const ModuleName)
 
 	if (GObjects == nullptr)
 	{
-		std::cerr << "\nGObjects couldn't be found, please overwrite the offset in Generator.cpp.\n\n\n";
+		Log::Error("GObjects couldn't be found, please overwrite the offset in Generator.cpp.");
 		Sleep(10000);
 		exit(1);
 	}
@@ -352,7 +351,7 @@ void ObjectArray::Init(int32 GObjectsOffset, const FFixedUObjectArrayLayout& Obj
 	GObjects = reinterpret_cast<uint8_t*>(Platform::GetModuleBase(ModuleName) + GObjectsOffset);
 	Off::InSDK::ObjArray::GObjects = GObjectsOffset;
 
-	std::cerr << "GObjects: 0x" << (void*)GObjects << "\n" << std::endl;
+	Log::Info("GObjects: 0x{:X}", reinterpret_cast<uintptr_t>(GObjects));
 
 	Off::FUObjectArray::bIsChunked = false;
 	Off::FUObjectArray::FixedLayout = ObjectArrayLayout.IsValid() ? ObjectArrayLayout : FFixedUObjectArrayLayouts[0];
@@ -369,7 +368,7 @@ void ObjectArray::Init(int32 GObjectsOffset, const FFixedUObjectArrayLayout& Obj
 
 	uint8_t* ChunksPtr = DecryptPtr(*reinterpret_cast<uint8_t**>(GObjects + Off::FUObjectArray::GetObjectsOffset()));
 
-	std::cerr << "Overwrote FFixedUObjectArray GObjects to offset 0x" << std::hex << Off::InSDK::ObjArray::GObjects << "\n" << std::endl;
+	Log::Success("Overwrote FFixedUObjectArray GObjects to offset 0x{:X}", Off::InSDK::ObjArray::GObjects);
 
 	ObjectArray::InitializeFUObjectItem(*reinterpret_cast<uint8_t**>(ChunksPtr));
 }
@@ -401,7 +400,7 @@ void ObjectArray::Init(int32 GObjectsOffset, int32 ElementsPerChunk, const FChun
 
 	uint8_t* ChunksPtr = DecryptPtr(*reinterpret_cast<uint8_t**>(GObjects + Off::FUObjectArray::GetObjectsOffset()));
 
-	std::cerr << "Overwrote FChunkedFixedUObjectArray GObjects to offset 0x" << std::hex << Off::InSDK::ObjArray::GObjects << "\n" << std::endl;
+	Log::Success("Overwrote FChunkedFixedUObjectArray GObjects to offset 0x{:X}", Off::InSDK::ObjArray::GObjects);
 
 	ObjectArray::InitializeFUObjectItem(*reinterpret_cast<uint8_t**>(ChunksPtr));
 }

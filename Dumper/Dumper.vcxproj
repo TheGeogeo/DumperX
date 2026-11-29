@@ -318,6 +318,7 @@
     <ClCompile Include="Settings.cpp" />
     <ClCompile Include="Utils\Compression\zstd.c" />
     <ClCompile Include="Utils\Dumpspace\DSGen.cpp" />
+    <ClCompile Include="Utils\Logging\Log.cpp" />
     <ClCompile Include="Generator\Private\Generators\CppGenerator.cpp" />
     <ClCompile Include="Generator\Private\Managers\DependencyManager.cpp" />
     <ClCompile Include="Generator\Private\Managers\EnumManager.cpp" />
@@ -343,6 +344,7 @@
     <ClInclude Include="TmpUtils.h" />
     <ClInclude Include="Utils\Compression\zstd.h" />
     <ClInclude Include="Utils\Dumpspace\DSGen.h" />
+    <ClInclude Include="Utils\Logging\Log.h" />
     <ClInclude Include="Generator\Public\Generators\CppGenerator.h" />
     <ClInclude Include="Generator\Public\Managers\DependencyManager.h" />
     <ClInclude Include="Generator\Public\Managers\EnumManager.h" />

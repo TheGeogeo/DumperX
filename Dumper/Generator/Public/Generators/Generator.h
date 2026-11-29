@@ -6,6 +6,7 @@
 #include "Managers/DependencyManager.h"
 #include "Managers/MemberManager.h"
 #include "HashStringTable.h"
+#include "Logging/Log.h"
 
 
 namespace fs = std::filesystem;
@@ -66,6 +67,8 @@ public:
             if (!SetupDumperFolder())
                 return;
 
+            Log::FStep DumpStep("GObjects-Dump");
+
             if (!bDumpedGObjects)
             {
                 bDumpedGObjects = true;
@@ -84,6 +87,8 @@ public:
 
         if (!SetupFolders(GeneratorType::MainFolderName, GeneratorType::MainFolder, GeneratorType::SubfolderName, GeneratorType::Subfolder))
             return;
+
+        Log::FStep GeneratorStep(GeneratorType::MainFolderName);
 
         GeneratorType::InitPredefinedMembers();
         GeneratorType::InitPredefinedFunctions();

@@ -366,3 +366,8 @@ out/
 
 # Progress tracking (planning-and-progress-tracking skill)
 [Tt]racking/
+
+# AI agent files
+.claude/
+AGENTS.md
+CLAUDE.md
