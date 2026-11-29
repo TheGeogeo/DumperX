@@ -7,7 +7,7 @@ SDK Generator for all Unreal Engine games. Supported versions are all of UE4 and
 
 - Compile the dll in x64-Release
 - Inject the dll into your target game
-- The SDK is generated into the path specified by `Settings::SDKGenerationPath`, by default this is `C:\\Dumper-7`
+- The SDK is generated into the path specified by `Settings::SDKGenerationPath`, by default this is a `Dumper-7` folder inside the current user's Downloads folder (e.g. `C:\Users\<User>\Downloads\Dumper-7`)
 - **See [UsingTheSDK](UsingTheSDK.md) for a guide to get started, or to migrate from an old SDK.**
 ## Support Me
 
@@ -86,7 +86,7 @@ You can optionally dynamically change settings through a `Dumper-7.ini` file, in
 - **SDKNamespaceName:**
   - Changes the namespace in the generated files.
 - **SDKGenerationPath:**
-  - Generate output at the specified path instead of `C:/Dumper-7`.
+  - Generate output at the specified path instead of the default `<Downloads>\Dumper-7` folder.
   - Paths are relative to game executable unless you use an absolute path including drive letter.
   - Use `..` to access parent directories. Do not include quotes.
 - **LogFilePath:**

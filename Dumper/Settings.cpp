@@ -1,11 +1,15 @@
 #include "Settings.h"
 
 #include <Windows.h>
+#include <ShlObj.h>
 #include <filesystem>
 #include <string>
 
 #include "Unreal/UnrealObjects.h"
 #include "Unreal/ObjectArray.h"
+
+#pragma comment(lib, "Shell32.lib")
+#pragma comment(lib, "Ole32.lib")
 
 void Settings::InitWeakObjectPtrSettings()
 {
@@ -106,9 +110,36 @@ void Settings::InitArrayDimSizeSettings()
 	std::cerr << std::format("\nDumper-7: bUseUint8ArrayDim = {}\n", Settings::Internal::bUseUint8ArrayDim) << std::endl;
 }
 
+static void InitDefaultSDKGenerationPath()
+{
+	// A path set in Settings.h takes precedence over the default
+	if (!Settings::Generator::SDKGenerationPath.empty())
+		return;
+
+	Settings::Generator::SDKGenerationPath = "C:/Dumper-7";
+
+	PWSTR DownloadsPath = nullptr;
+	if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Downloads, KF_FLAG_DEFAULT, nullptr, &DownloadsPath)))
+	{
+		try
+		{
+			Settings::Generator::SDKGenerationPath = (std::filesystem::path(DownloadsPath) / "Dumper-7").string();
+		}
+		catch (const std::system_error&)
+		{
+			// The path can't be represented in the active code page, keep "C:/Dumper-7"
+		}
+	}
+
+	// Must be freed even if SHGetKnownFolderPath failed
+	CoTaskMemFree(DownloadsPath);
+}
+
 void Settings::Config::Load()
 {
 	namespace fs = std::filesystem;
+
+	InitDefaultSDKGenerationPath();
 
 	// Try local Dumper-7.ini
 	const std::string LocalPath = (fs::current_path() / "Dumper-7.ini").string();
@@ -141,10 +172,10 @@ void Settings::Config::Load()
 
 	// Check for output path override
 	char SDKPath[256] = {};
-	GetPrivateProfileStringA("Settings", "SDKGenerationPath", "C:/Dumper-7", SDKPath, sizeof(SDKPath), ConfigPath);
+	GetPrivateProfileStringA("Settings", "SDKGenerationPath", "", SDKPath, sizeof(SDKPath), ConfigPath);
 
 	// Path issues are generally resolved during generation but its better to catch during config load
-	if (strcmp(SDKPath, "C:/Dumper-7") != 0)
+	if (SDKPath[0] != '\0')
 	{
 		try
 		{
@@ -172,7 +203,7 @@ void Settings::Config::Load()
 		{
 			std::cerr << "Invalid SDK Generation Path: \n";
 			std::cerr << fe.what() << std::endl;
-			std::cerr << "Falling back to default path: C:/Dumper-7 \n";
+			std::cerr << "Falling back to default path: " << Settings::Generator::SDKGenerationPath << " \n";
 		}
 	}
 	

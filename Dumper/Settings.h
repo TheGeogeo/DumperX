@@ -45,7 +45,8 @@ namespace Settings
 		inline std::string GameName = "";
 		inline std::string GameVersion = "";
 
-		inline std::string SDKGenerationPath = "C:/Dumper-7";
+		/* Empty = "<current user's Downloads folder>/Dumper-7", resolved in Config::Load(). Falls back to "C:/Dumper-7" if the Downloads folder can't be resolved. */
+		inline std::string SDKGenerationPath = "";
 
 		/* Whether to use a timestamp suffix for backup folders instead of "_OLD", allowing unlimited backups */
 		inline bool bCreateUniqueBackups = false;
