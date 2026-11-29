@@ -95,6 +95,21 @@ You can optionally dynamically change settings through a `Dumper-7.ini` file, in
   - If non-zero the dumper unloads itself after generation, instead of waiting for F6.
 - **ExecuteSDKTestScript:**
   - Overrides `Settings::Debug::bExecuteSDKTestScript`. If non-zero the SDK compilation test script is executed after generation.
+- **MultiCapture:**
+  - `2` (default): ask in the console when the dumper starts. Press `CaptureKey` for multi-capture, or `GenerateKey` for a normal dump.
+  - `1`: always use multi-capture. `0`: never, the dumper behaves as before (SleepTimeout and DumpKey apply).
+  - See [Multi-capture](#multi-capture).
+- **CaptureKey:**
+  - Virtual keycode that captures the current game state in multi-capture mode. Default `0x76` (F7).
+- **GenerateKey:**
+  - Virtual keycode that generates the SDK from all captures in multi-capture mode. Default `0x77` (F8).
+
+### Multi-capture
+Many Blueprint classes are only in memory while the map that uses them is loaded, so a single dump misses them. In multi-capture mode:
+1. Press `CaptureKey` in each game state you want in the SDK (main menu, each map, ...). Each capture copies the reflection data that is loaded at that moment into the dumper's memory, and prints how many new objects it found.
+2. Press `GenerateKey` once to generate the SDK from all captures together.
+
+Nothing is written to the game's memory. A capture keeps the game's object indices, so a single capture generates the same SDK as a normal dump. The generation can run only once, unload with F6 afterwards. The `GObjects-Dump` files list the captured copies, with their addresses in the dumper's memory. Editor-only metadata (editor builds) is not captured.
 
 
 ### Example:
