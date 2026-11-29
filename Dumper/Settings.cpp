@@ -234,6 +234,21 @@ void Settings::Config::Load()
 		}
 	}
 
+	const int MultiCaptureValue = GetPrivateProfileIntA("Settings", "MultiCapture", static_cast<int>(MultiCaptureMode), ConfigPath);
+
+	if (MultiCaptureValue >= static_cast<int>(EMultiCaptureMode::Off) && MultiCaptureValue <= static_cast<int>(EMultiCaptureMode::Ask))
+		MultiCaptureMode = static_cast<EMultiCaptureMode>(MultiCaptureValue);
+
+	/* Virtual key codes are 1 to 0xFE, keep the default for any other value. */
+	auto ReadKey = [ConfigPath](const char* KeyName, int DefaultKey) -> int
+	{
+		const int Key = GetPrivateProfileIntA("Settings", KeyName, DefaultKey, ConfigPath);
+		return (Key >= 0x01 && Key <= 0xFE) ? Key : DefaultKey;
+	};
+
+	CaptureKey = ReadKey("CaptureKey", CaptureKey);
+	GenerateKey = ReadKey("GenerateKey", GenerateKey);
+
 	bShouldAutoUnload = GetPrivateProfileIntA("Settings", "ShouldAutoUnload", bShouldAutoUnload, ConfigPath) != 0;
 	Settings::Debug::bExecuteSDKTestScript = GetPrivateProfileIntA("Settings", "ExecuteSDKTestScript", Settings::Debug::bExecuteSDKTestScript, ConfigPath) != 0;
 
@@ -250,6 +265,10 @@ void Settings::Config::Load()
 			freopen_s(&LogFile, "CONOUT$", "w", stderr);
 			std::cerr.clear();
 			std::cerr << "Failed to open log file, logging to console instead.\n";
+		}
+		else
+		{
+			bIsLoggingToFile = true;
 		}
 	}
 }

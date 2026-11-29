@@ -26,6 +26,23 @@ namespace Settings
 		/* Whether to unload the dumper after generation instead of waiting for F6. */
 		inline bool bShouldAutoUnload = false;
 
+		/* Set when 'LogFilePath' redirects the output to a file. */
+		inline bool bIsLoggingToFile = false;
+
+		/* Multi-capture: capture the game's types at several game states (CaptureKey), then generate one SDK from all captures (GenerateKey). */
+		enum class EMultiCaptureMode : int
+		{
+			Off = 0,
+			On = 1,
+			Ask = 2,
+		};
+
+		inline EMultiCaptureMode MultiCaptureMode = EMultiCaptureMode::Ask;
+
+		/* Virtual key codes, see https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes */
+		inline int CaptureKey = 0x76; // F7
+		inline int GenerateKey = 0x77; // F8
+
 		void Load();
 		void DelayDumperStart();
 	};
