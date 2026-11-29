@@ -9,14 +9,6 @@ SDK Generator for all Unreal Engine games. Supported versions are all of UE4 and
 - Inject the dll into your target game
 - The SDK is generated into the path specified by `Settings::SDKGenerationPath`, by default this is a `Dumper-7` folder inside the current user's Downloads folder (e.g. `C:\Users\<User>\Downloads\Dumper-7`)
 - **See [UsingTheSDK](UsingTheSDK.md) for a guide to get started, or to migrate from an old SDK.**
-## Support Me
-
-KoFi: https://ko-fi.com/fischsalat \
-Patreon: https://www.patreon.com/u119629245
-
-LTC (LTC-network): `LLtXWxDbc5H9d96VJF36ZpwVX6DkYGpTJU` \
-BTC (Bitcoin): `1DVDUMcotWzEG1tyd1FffyrYeu4YEh7spx` \
-USDT (Tron (TRC20)): `TWHDoUr2H52Gb2WYdZe7z1Ct316gMg64ps`
 
 ## Overriding Offsets
 
@@ -137,3 +129,7 @@ Then include screenshots of the exception causing the crash, a screenshot of the
   4. If you're not able to resolve the issue yourself please upload the entire generated folder (not just CppSDK) somewhere and attach the link to your issue.
 
 - Should your own dll-project crash, verify your code thoroughly to make sure the error actually lies within the generated SDK.
+
+## Credits
+
+Based on the original [Dumper-7](https://github.com/Encryqed/Dumper-7) by Encryqed.
