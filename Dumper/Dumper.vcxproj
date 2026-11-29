@@ -305,6 +305,7 @@
     <ClCompile Include="Generator\Private\Generators\DumpspaceGenerator.cpp" />
     <ClCompile Include="Engine\Private\Unreal\NameArray.cpp" />
     <ClCompile Include="Engine\Private\Unreal\ObjectArray.cpp" />
+    <ClCompile Include="Engine\Private\Unreal\Snapshot.cpp" />
     <ClCompile Include="Engine\Private\OffsetFinder\Offsets.cpp" />
     <ClCompile Include="Engine\Private\Unreal\UnrealObjects.cpp" />
     <ClCompile Include="Engine\Private\Unreal\UnrealTypes.cpp" />
@@ -354,6 +355,7 @@
     <ClInclude Include="Generator\Public\Wrappers\MemberWrappers.h" />
     <ClInclude Include="Generator\Public\Managers\CollisionManager.h" />
     <ClInclude Include="Engine\Public\Unreal\ObjectArray.h" />
+    <ClInclude Include="Engine\Public\Unreal\Snapshot.h" />
     <ClInclude Include="Engine\Public\OffsetFinder\OffsetFinder.h" />
     <ClInclude Include="Engine\Public\OffsetFinder\Offsets.h" />
     <ClInclude Include="Generator\Public\Managers\MemberManager.h" />

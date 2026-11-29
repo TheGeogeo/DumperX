@@ -33,11 +33,17 @@ private:
 
 	static inline uint8_t* (*DecryptPtr)(void* ObjPtr) = [](void* Ptr) -> uint8* { return static_cast<uint8*>(Ptr); };
 
+	/* When set, the array iterates these objects (copies made by Snapshot) instead of the game's GObjects. */
+	static inline const std::vector<void*>* VirtualObjects = nullptr;
+
 private:
 	static void InitializeFUObjectItem(uint8_t* FirstItemPtr);
 
 public:
 	static void InitDecryption(uint8_t* (*DecryptionFunction)(void* ObjPtr), const char* DecryptionLambdaAsStr);
+
+	/* Makes Num(), GetByIndex() and the iterators use 'Objects' (nullptr: the game's GObjects). Used by Snapshot::Activate(). */
+	static void SetVirtualObjects(const std::vector<void*>* Objects);
 
 	static void Init(bool bScanAllMemory = false, const char* const ModuleName = Settings::General::DefaultModuleName);
 

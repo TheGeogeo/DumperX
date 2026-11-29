@@ -59,6 +59,9 @@
     <ClCompile Include="Engine\Private\Unreal\ObjectArray.cpp">
       <Filter>Engine\Private\Unreal</Filter>
     </ClCompile>
+    <ClCompile Include="Engine\Private\Unreal\Snapshot.cpp">
+      <Filter>Engine\Private\Unreal</Filter>
+    </ClCompile>
     <ClCompile Include="Engine\Private\Unreal\UnrealObjects.cpp">
       <Filter>Engine\Private\Unreal</Filter>
     </ClCompile>
@@ -239,6 +242,9 @@
       <Filter>Engine\Public\Unreal</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Public\Unreal\ObjectArray.h">
+      <Filter>Engine\Public\Unreal</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Public\Unreal\Snapshot.h">
       <Filter>Engine\Public\Unreal</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Public\Unreal\UnrealObjects.h">

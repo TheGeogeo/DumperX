@@ -461,8 +461,16 @@ void ObjectArray::DumpObjectsWithProperties(const fs::path& Path, bool bWithPath
 }
 
 
+void ObjectArray::SetVirtualObjects(const std::vector<void*>* Objects)
+{
+	VirtualObjects = Objects;
+}
+
 int32 ObjectArray::Num()
 {
+	if (VirtualObjects)
+		return static_cast<int32>(VirtualObjects->size());
+
 	return *reinterpret_cast<int32*>(GObjects + Off::FUObjectArray::GetNumElementsOffset());
 }
 
@@ -484,6 +492,9 @@ int32 ObjectArray::MaxChunks()
 template<typename UEType>
 static UEType ObjectArray::GetByIndex(int32 Index)
 {
+	if (VirtualObjects)
+		return UEType(Index >= 0 && Index < static_cast<int32>(VirtualObjects->size()) ? (*VirtualObjects)[Index] : nullptr);
+
 	return UEType(ByIndex(GObjects + Off::FUObjectArray::GetObjectsOffset(), Index, SizeOfFUObjectItem, FUObjectItemInitialOffset, NumElementsPerChunk));
 }
 
@@ -566,6 +577,9 @@ ObjectArray::ObjectsIterator ObjectArray::end()
 ObjectArray::ObjectsIterator::ObjectsIterator(int32 StartIndex)
 	: CurrentIndex(StartIndex), CurrentObject(ObjectArray::GetByIndex(StartIndex))
 {
+	/* The snapshot's virtual array can start with an empty slot, the game's array never does. */
+	if (!CurrentObject && CurrentIndex < ObjectArray::Num())
+		++(*this);
 }
 
 UEObject ObjectArray::ObjectsIterator::operator*() const
