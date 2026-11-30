@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>DumperX</title>
+  <path fill="#3B82F6" fill-rule="evenodd" d="M96 256H416L672 512L416 768H96V256ZM224 384V640H363L491 512L363 384H224Z"/>
+  <path fill="#3B82F6" d="M747 256H928L672 512L928 768H747L491 512Z"/>
+  <path fill="#22D3EE" d="M747 256H928L672 512L581.5 421.5Z"/>
+</svg>

@@ -7,28 +7,22 @@ This guide sets up a simple DLL project that compiles the generated C++ SDK (`Cp
 2. Go to `Project>Properties`
 3. Set `Configuration Type` from `Application (.exe)` to `Dynamic Library (.dll)`
 4. In the same settings set the `C++ Language Standard` from `Default (ISO C++14 Standard)` to `Preview - Latest...`
-5. Hit Apply and close the settings \
-  ![image](https://github.com/Encryqed/Dumper-7/assets/64608145/e0170247-631d-466d-91c7-94a1c55b34a1)
-6. Switch your build configuration from `x86` to `x64` \
-   ![image](https://github.com/Encryqed/Dumper-7/assets/64608145/5f8963c1-4e55-4f3a-b080-26445d585c86)
+5. Hit Apply and close the settings
+6. In the toolbar, switch the platform drop-down (next to `Debug` / `Release`) from `x86` to `x64`
 7. Add a file `Main.cpp` to your project
 8. Add a `DllMain` function and a `MainThread` function (See code [here](#code))
 
 ## Including the SDK into the project
-1. Take the contents of your CppSDK folder (by default `C:\Dumper-7\GameVersion-GameName\CppSDK`) \
-   ![image](https://github.com/Encryqed/Dumper-7/assets/64608145/5a9404a7-1b49-4fd2-a3fa-a7467f18f39a)
-2. Drop the contents into your VS project's directory \
-  ![image](https://github.com/Encryqed/Dumper-7/assets/64608145/14d4bb1b-8a23-43f8-8994-8bdae25af005)
+1. Take the contents of your CppSDK folder (by default `C:\DumperX\GameVersion-GameName\CppSDK`)
+2. Drop the contents into your VS project's directory, next to `Main.cpp`: the `SDK` folder, `SDK.hpp` and the other files
 3. If you do not care about your project's compilation time, add `#include "SDK.hpp"` at the top of your `Main.cpp` file
 4. If you **do** care, and you want faster compilation-times, directly include only the files you require. \
     Adding `#include "SDK/Engine_classes.hpp"` is a good start in this case.
-5. Add `Basic.cpp` and `CoreUObject_functions.cpp` to your VS project
+5. Add `SDK/Basic.cpp` and `SDK/CoreUObject_functions.cpp` to your VS project (*Add > Existing Item* in the Solution Explorer)
 6. If you call a function from the SDK you need to add the .cpp file, that contains the function-body, to your project. \
    Example: \
-   Calling `GetViewportSize()` from `APlayerController` requires you to add `Engine_functions.cpp` to your project. \
-   ![image](https://github.com/Encryqed/Dumper-7/assets/64608145/c9ecf0c7-ec73-4e6a-8c6d-d7c86c26b5c8)
-7. After attempting to build the SDK go to the "Error List" and make sure to select **`Build Only`**
-  ![image](https://github.com/user-attachments/assets/cd72d55e-64de-4134-a115-6a9a0af80baa)
+   Calling `GetViewportSize()` from `APlayerController` requires you to add `SDK/Engine_functions.cpp` to your project.
+7. After attempting to build the SDK, open the *Error List* window and set its drop-down (*Build + IntelliSense* by default) to **`Build Only`**
 8. If any static_assert fails, or other errors occur during the build, read [SDK compilation errors](troubleshooting.md#sdk-compilation-errors)
 
 ## Using the SDK

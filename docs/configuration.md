@@ -1,16 +1,16 @@
 # Configuration
 
-Dumper-7 has two kinds of settings:
+DumperX has two kinds of settings:
 
-- **Runtime settings**, read from `Dumper-7.ini` when the dumper starts. No rebuild needed.
+- **Runtime settings**, read from `DumperX.ini` when the dumper starts. No rebuild needed.
 - **Compile-time settings**, in [`Dumper/Settings.h`](../Dumper/Settings.h). Change them and rebuild the DLL.
 
-## Dumper-7.ini
+## DumperX.ini
 
 The dumper reads the first file it finds:
 
-1. `Dumper-7.ini` next to the executable the dumper is injected into: a per-game profile. For most Unreal Engine games, this is `<Game>\Binaries\Win64\`, next to `<Game>-Win64-Shipping.exe`, not the launcher in the game's root folder.
-2. `C:\Dumper-7\Dumper-7.ini`: a global profile.
+1. `DumperX.ini` next to the executable the dumper is injected into: a per-game profile. For most Unreal Engine games, this is `<Game>\Binaries\Win64\`, next to `<Game>-Win64-Shipping.exe`, not the launcher in the game's root folder.
+2. `C:\DumperX\DumperX.ini`: a global profile.
 
 The *Config* section of the console shows which file was used, or that none was found.
 
@@ -18,7 +18,7 @@ Profiles do not merge: when a per-game file exists, the global file is ignored, 
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `SDKGenerationPath` | `C:/Dumper-7` | Output folder. A relative path starts from the folder of the game's executable. The folder is created if missing. Do not use quotes. |
+| `SDKGenerationPath` | `C:/DumperX` | Output folder. A relative path starts from the folder of the game's executable. The folder is created if missing. Do not use quotes. |
 | `SDKNamespaceName` | `SDK` | Namespace of the generated C++ SDK. |
 | `SleepTimeout` | `0` | Delay before a normal dump starts. Values under `1000` are seconds, others milliseconds. |
 | `DumpKey` | `0` | [Virtual-key code](https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes) that starts a normal dump. With `SleepTimeout` also set, whichever comes first starts the dump. |
@@ -40,7 +40,7 @@ SDKNamespaceName=MyGame
 MultiCapture=0
 DumpKey=0x77
 SleepTimeout=30
-LogFilePath=C:/Dumper-7/last-run.log
+LogFilePath=C:/DumperX/last-run.log
 ```
 
 With this file next to the game's executable, the dump starts after 30 seconds or on F8, whichever comes first, and the SDK is written to an `SDK` folder next to the executable.

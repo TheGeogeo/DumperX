@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Dumper-7 finds everything it needs at runtime. When a game is unusual (custom engine changes, encryption, obfuscation), a search can fail or return a wrong value. The console names the failing step, and the summary at the end repeats every warning and error.
+DumperX finds everything it needs at runtime. When a game is unusual (custom engine changes, encryption, obfuscation), a search can fail or return a wrong value. The console names the failing step, and the summary at the end repeats every warning and error.
 
 Only override a value when the dumper does not find it, or finds a wrong one.
 
@@ -75,7 +75,7 @@ Symptom: `GWorld was not found!`, or `UWorld::GetWorld()` returns a wrong world 
 
 ## The game crashes during the dump
 
-1. Set `LogFilePath` in [`Dumper-7.ini`](configuration.md): the log keeps every line up to the crash.
+1. Set `LogFilePath` in [`DumperX.ini`](configuration.md): the log keeps every line up to the crash.
 2. Build the `Debug | x64` configuration.
 3. Start the game, attach the Visual Studio debugger to it, then inject the Debug DLL.
 4. When the exception breaks, note the exception, the call stack and the last console lines.

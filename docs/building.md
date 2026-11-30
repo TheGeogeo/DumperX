@@ -1,6 +1,6 @@
 # Building
 
-Dumper-7 is a Windows DLL. Build it in the **Release | x64** configuration unless you are debugging the dumper itself, or the game is a 32-bit executable (`Win32` platform).
+DumperX is a Windows DLL. Build it in the **Release | x64** configuration unless you are debugging the dumper itself, or the game is a 32-bit executable (`Win32` platform).
 
 ## Requirements
 
@@ -9,11 +9,11 @@ Dumper-7 is a Windows DLL. Build it in the **Release | x64** configuration unles
 
 ## Visual Studio (reference build)
 
-1. Open `Dumper-7.sln`.
+1. Open `DumperX.sln`.
 2. Select the `Release` configuration and the `x64` platform.
-3. Build the `Dumper-7` project.
+3. Build the `DumperX` project.
 
-The DLL is written to `x64\Release\Dumper-7.dll`.
+The DLL is written to `x64\Release\DumperX.dll`.
 
 ### Command line
 
@@ -23,7 +23,7 @@ From a *Developer Command Prompt for VS*:
 msbuild Dumper\Dumper.vcxproj /p:Configuration=Release /p:Platform=x64
 ```
 
-Built this way, the DLL is written to `Dumper\x64\Release\Dumper-7.dll`.
+Built this way, the DLL is written to `Dumper\x64\Release\DumperX.dll`.
 
 ### Debug build
 
@@ -52,5 +52,3 @@ xmake build
 ```
 
 Output goes to `Bin/Release/` (or `Bin/Debug/` with `-m debug`). To generate a Visual Studio project: `xmake project -k vsxmake2022 -m "debug;release"`.
-
-Xmake support was contributed by [Omega172](https://github.com/Omega172).

@@ -2,16 +2,16 @@
 
 ## Running a dump
 
-1. [Build](building.md) `Dumper-7.dll`.
+1. [Build](building.md) `DumperX.dll`.
 2. Start the game and wait until it reaches a state where the types you need are loaded, usually the main menu or a map.
 3. Inject the DLL into the game process with a DLL injector.
 4. A console window opens. By default, the dumper asks which mode to use:
    - **F8**: normal dump, right away.
    - **F7**: [multi-capture](#multi-capture), starting with a capture of the current game state.
-5. When generation ends, the SDK is in `C:\Dumper-7\<GameVersion>-<GameName>\`. See [Output files](output.md).
+5. When generation ends, the SDK is in `C:\DumperX\<GameVersion>-<GameName>\`. See [Output files](output.md).
 6. Press **F6** to unload the dumper.
 
-Set `MultiCapture=0` in [`Dumper-7.ini`](configuration.md) to skip the question and always run a normal dump. With `SleepTimeout` or `DumpKey` set, a normal dump waits for the delay or the key, so you can inject early and start the dump later.
+Set `MultiCapture=0` in [`DumperX.ini`](configuration.md) to skip the question and always run a normal dump. With `SleepTimeout` or `DumpKey` set, a normal dump waits for the delay or the key, so you can inject early and start the dump later.
 
 ## Keys
 
@@ -44,4 +44,4 @@ Things to know:
 
 Every message goes through one logger. The console groups lines by phase (GObjects, Names, Offsets, ProcessEvent, ..., SDK), times each generation step, and ends with a summary of the run's warnings and errors, if there were any.
 
-Set `LogFilePath` in `Dumper-7.ini` to also write the output to a file. The file is flushed after every line, so it is complete even if the game crashes during the dump. Attach it when you [report an issue](troubleshooting.md#reporting-issues).
+Set `LogFilePath` in `DumperX.ini` to also write the output to a file. The file is flushed after every line, so it is complete even if the game crashes during the dump. Attach it when you [report an issue](troubleshooting.md#reporting-issues).

@@ -4,11 +4,11 @@ This page gives contributors a map of the code. It describes how a dump flows th
 
 ## Overview
 
-Dumper-7 runs inside the game process. It reads the engine's reflection system directly from memory: every `UObject` is listed in the global object array (GObjects), and the `UClass`, `UStruct`, `UEnum`, `UFunction` and property objects describe every type of the game. The dumper first finds the engine structures and the offsets of their members, then analyzes the types, and finally writes them out in several formats.
+DumperX runs inside the game process. It reads the engine's reflection system directly from memory: every `UObject` is listed in the global object array (GObjects), and the `UClass`, `UStruct`, `UEnum`, `UFunction` and property objects describe every type of the game. The dumper first finds the engine structures and the offsets of their members, then analyzes the types, and finally writes them out in several formats.
 
 ```mermaid
 flowchart LR
-    A[DllMain] --> B[Logger and<br>Dumper-7.ini]
+    A[DllMain] --> B[Logger and<br>DumperX.ini]
     B --> C{Mode}
     C -- normal --> D[Engine core]
     C -- multi-capture --> E[Engine core<br>+ captures]
@@ -23,7 +23,7 @@ flowchart LR
 ```text
 Dumper/
 ├── main.cpp            Entry point: startup, mode selection, generation, unload
-├── Settings.h/.cpp     Compile-time settings, Dumper-7.ini loading, detected engine settings
+├── Settings.h/.cpp     Compile-time settings, DumperX.ini loading, detected engine settings
 ├── Platform/           OS and CPU specific code (Windows, x86/x64)
 ├── Engine/             Reading the engine
 │   ├── OffsetFinder/   Finding member offsets and engine functions
@@ -39,7 +39,7 @@ Dumper/
 
 ### 1. Startup
 
-[`main.cpp`](../Dumper/main.cpp) starts a thread from `DllMain`. The thread opens the logger, loads [`Dumper-7.ini`](configuration.md), and chooses a normal dump or a multi-capture.
+[`main.cpp`](../Dumper/main.cpp) starts a thread from `DllMain`. The thread opens the logger, loads [`DumperX.ini`](configuration.md), and chooses a normal dump or a multi-capture.
 
 ### 2. Engine core
 

@@ -1,6 +1,6 @@
 # Output files
 
-Each dump is written to `<SDKGenerationPath>\<GameVersion>-<GameName>\` (by default `C:\Dumper-7\...`). The game name and version come from `UKismetSystemLibrary::GetGameName` and `GetEngineVersion`.
+Each dump is written to `<SDKGenerationPath>\<GameVersion>-<GameName>\` (by default `C:\DumperX\...`). The game name and version come from `UKismetSystemLibrary::GetGameName` and `GetEngineVersion`.
 
 If the folder already exists, it is renamed to `<folder>_OLD` first, replacing any previous `_OLD` backup. Set `Settings::Generator::bCreateUniqueBackups` to keep every backup with a timestamp suffix instead.
 
