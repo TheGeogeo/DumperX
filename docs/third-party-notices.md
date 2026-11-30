@@ -1,7 +1,7 @@
 # Third-party notices
 
 DumperX includes code from the projects below. Each one is distributed under its own license, reproduced here.
-This file covers only these third-party parts; see [Credits](docs/credits.md) for the origin of DumperX itself.
+This file covers only these third-party parts; see [Credits](credits.md) for the origin of DumperX itself.
 
 ## nlohmann/json
 
