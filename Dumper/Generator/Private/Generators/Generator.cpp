@@ -27,28 +27,30 @@ inline void InitSettings()
 
 void Generator::InitEngineCore()
 {
+	/*
+	* Manual overrides, only for values the dumper doesn't find or finds wrong (see docs/troubleshooting.md).
+	* An override REPLACES the automatic call it is written above: comment out that call. Keep the position, later steps rely on earlier ones.
+	* Offsets are relative to the base address of the game's module.
+	*/
+
 	Log::Section("GObjects");
 
-	/* manual override */
-	//ObjectArray::Init(/*GObjects*/, /*Layout = Default*/); // FFixedUObjectArray (UEVersion < UE4.21)
-	//ObjectArray::Init(/*GObjects*/, /*ChunkSize*/, /*Layout = Default*/); // FChunkedFixedUObjectArray (UEVersion >= UE4.21)
-
-	//FName::Init(/*bForceGNames = false*/);
-	//FName::Init(/*AppendString, FName::EOffsetOverrideType::AppendString*/);
-	//FName::Init(/*ToString, FName::EOffsetOverrideType::ToString*/);
-	//FName::Init(/*GNames, FName::EOffsetOverrideType::GNames, true/false*/);
- 
-	//Off::InSDK::ProcessEvent::InitPE(/*PEIndex*/);
-
+	/* Encrypted GObjects: register the decryption before ObjectArray::Init(). Only use types which exist in the SDK (eg. uint8, uint64). */
 	/* Back4Blood (requires manual GNames override) */
 	//InitObjectArrayDecryption([](void* ObjPtr) -> uint8* { return reinterpret_cast<uint8*>(uint64(ObjPtr) ^ 0x8375); });
 
 	/* Multiversus [Unsupported, weird GObjects-struct] */
 	//InitObjectArrayDecryption([](void* ObjPtr) -> uint8* { return reinterpret_cast<uint8*>(uint64(ObjPtr) ^ 0x1B5DEAFD6B4068C); });
 
+	//ObjectArray::Init(/*GObjectsOffset*/, /*Layout = Default*/); // FFixedUObjectArray (UEVersion < UE4.21)
+	//ObjectArray::Init(/*GObjectsOffset*/, /*ElementsPerChunk*/, /*Layout = Default*/); // FChunkedFixedUObjectArray (UEVersion >= UE4.21)
 	ObjectArray::Init();
 
 	Log::Section("Names");
+	//FName::Init_Windows(/*bForceGNames*/ true); // Skips AppendString and uses GNames, useful if the AppendString offset is wrong
+	//FName::Init(/*AppendStringOffset*/, FName::EOffsetOverrideType::AppendString);
+	//FName::Init(/*ToStringOffset*/, FName::EOffsetOverrideType::ToString);
+	//FName::Init(/*GNamesOffset*/, FName::EOffsetOverrideType::GNames, /*bIsNamePool = true/false*/);
 	CALL_PLATFORM_SPECIFIC_FUNCTION(FName::Init);
 
 	Log::Section("Offsets");
@@ -56,6 +58,7 @@ void Generator::InitEngineCore()
 	PropertySizes::Init();
 
 	Log::Section("ProcessEvent");
+	//Off::InSDK::ProcessEvent::InitPE(/*PEIndex*/);
 	CALL_PLATFORM_SPECIFIC_FUNCTION(Off::InSDK::ProcessEvent::InitPE); // Must be at this position, relies on offsets initialized in Off::Init()
 
 	Log::Section("FindFunctionChecked");
@@ -65,7 +68,7 @@ void Generator::InitEngineCore()
 	Off::InSDK::World::InitGWorld(); // Must be at this position, relies on offsets initialized in Off::Init()
 
 	Log::Section("Text");
-	Off::InSDK::Text::InitTextOffsets(); // Must be at this position, relies on offsets initialized in Off::InitPE()
+	Off::InSDK::Text::InitTextOffsets(); // Must be at this position, relies on offsets initialized in Off::InSDK::ProcessEvent::InitPE()
 
 	Log::Section("Engine settings");
 	InitSettings();

@@ -207,7 +207,7 @@ void Off::InSDK::Text::InitTextOffsets()
 {
 	if (!Off::InSDK::ProcessEvent::PEIndex)
 	{
-		Log::Error("'InitInSDKTextOffsets' was called before ProcessEvent was initialized!");
+		Log::Error("'InitTextOffsets' was called before ProcessEvent was initialized!");
 		return;
 	}
 
