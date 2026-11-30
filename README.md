@@ -10,7 +10,7 @@
 ![Unreal Engine](https://img.shields.io/badge/Unreal%20Engine-4%20%7C%205-313131)
 ![C++](https://img.shields.io/badge/C%2B%2B-23-00599C)
 
-[Usage](docs/usage.md) · [Configuration](docs/configuration.md) · [Output](docs/output.md) · [Using the SDK](docs/using-the-sdk.md) · [Troubleshooting](docs/troubleshooting.md)
+[Usage](docs/usage.md) · [Configuration](docs/configuration.md) · [Output](docs/output.md) · [Using the SDK](docs/using-the-sdk.md) · [Troubleshooting](docs/troubleshooting.md) · [Credits](docs/credits.md)
 
 </div>
 
