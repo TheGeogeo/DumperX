@@ -9,6 +9,25 @@
 #include "Logging/Log.h"
 #include "Platform.h"
 
+namespace
+{
+	/* Folder of the executable the dumper is injected into. Dumper-7.ini is looked up there, and relative paths start from it. */
+	std::filesystem::path GetGameDirectory()
+	{
+		/* Longest path Windows supports. */
+		std::wstring ExePath(0x8000, L'\0');
+
+		const DWORD Length = GetModuleFileNameW(nullptr, ExePath.data(), static_cast<DWORD>(ExePath.size()));
+
+		if (Length == 0 || Length >= ExePath.size())
+			return std::filesystem::current_path();
+
+		ExePath.resize(Length);
+
+		return std::filesystem::path(ExePath).parent_path();
+	}
+}
+
 void Settings::InitWeakObjectPtrSettings()
 {
 	const UEStruct LoadAsset = ObjectArray::FindObjectFast<UEFunction>("LoadAsset", EClassCastFlags::Function);
@@ -156,8 +175,11 @@ void Settings::Config::Load()
 
 	Log::Section("Config");
 
+	/* Not the folder the game was started from, which depends on the launcher or shortcut that started it. */
+	const fs::path GameDirectory = GetGameDirectory();
+
 	// Try local Dumper-7.ini
-	const std::string LocalPath = (fs::current_path() / "Dumper-7.ini").string();
+	const std::string LocalPath = (GameDirectory / "Dumper-7.ini").string();
 	const char* ConfigPath = nullptr;
 
 	if (fs::exists(LocalPath)) 
@@ -172,8 +194,11 @@ void Settings::Config::Load()
 	// If no config found, use defaults
 	if (!ConfigPath) 
 	{
+		Log::Info("No Dumper-7.ini found at '{}' or '{}', using the default settings.", LocalPath, GlobalConfigPath);
 		return;
 	}
+
+	Log::Info("Config file: {}", ConfigPath);
 
 	char SDKNamespace[256] = {};
 	GetPrivateProfileStringA("Settings", "SDKNamespaceName", "SDK", SDKNamespace, sizeof(SDKNamespace), ConfigPath);
@@ -195,6 +220,9 @@ void Settings::Config::Load()
 		try
 		{
 			auto UserSDKPath = fs::path(SDKPath);
+
+			if (UserSDKPath.is_relative())
+				UserSDKPath = GameDirectory / UserSDKPath;
 
 			// This can fail in some cases, e.g. a symbolic link to a non-existent directory can still exist
 			if (!fs::exists(UserSDKPath))
@@ -272,8 +300,13 @@ void Settings::Config::Load()
 	/* Opened by Log::OpenFile(), which also reports a failure. */
 	if (LogPath[0] != '\0')
 	{
-		Log::Info("Log File Path: {}", LogPath);
-		LogFilePath = LogPath;
+		fs::path UserLogPath = LogPath;
+
+		if (UserLogPath.is_relative())
+			UserLogPath = GameDirectory / UserLogPath;
+
+		LogFilePath = UserLogPath.string();
+		Log::Info("Log File Path: {}", LogFilePath);
 	}
 }
 
