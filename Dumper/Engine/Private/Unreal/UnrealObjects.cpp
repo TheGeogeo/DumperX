@@ -1,10 +1,127 @@
+#include <array>
 #include <format>
 
 #include "Unreal/UnrealObjects.h"
 #include "Unreal/ObjectArray.h"
 #include "OffsetFinder/Offsets.h"
 #include "Logging/Log.h"
+#include "Platform.h"
 
+
+namespace
+{
+	/*
+	* The property kinds added in UE5 and the official values of their cast flags (ObjectMacros.h UE5.0 to UE5.9, same values in
+	* EFieldCastFlags of ue6-main). A modified engine can move these flags (PAYDAY 3 gives OptionalProperty 0x0800000000000000) or
+	* give one of them to its own property class, so these kinds are identified by the name of their FFieldClass. The lower flags
+	* never changed and are kept as read.
+	*/
+	struct FNamedCastFlag
+	{
+		std::string_view ClassName;
+		EClassCastFlags Flag;
+	};
+
+	constexpr FNamedCastFlag UE5PropertyCastFlags[] =
+	{
+		{ "LargeWorldCoordinatesRealProperty", EClassCastFlags::LargeWorldCoordinatesRealProperty },
+		{ "OptionalProperty", EClassCastFlags::OptionalProperty },
+		{ "VerseValueProperty", EClassCastFlags::VValueProperty }, // Name of VValueProperty in UE5.4
+		{ "VValueProperty", EClassCastFlags::VValueProperty },
+		{ "VRestValueProperty", EClassCastFlags::VRestValueProperty },
+		{ "VerseStringProperty", EClassCastFlags::VerseStringProperty },
+		{ "Utf8StrProperty", EClassCastFlags::Utf8StrProperty },
+		{ "AnsiStrProperty", EClassCastFlags::AnsiStrProperty },
+		{ "VCellProperty", EClassCastFlags::VCellProperty },
+	};
+
+	/* LargeWorldCoordinatesRealProperty and every higher flag. */
+	constexpr uint64 UE5PropertyCastFlagsMask = 0xFF80000000000000;
+
+	/* FField and the property kinds that exist since UE4, whose flags never changed: a class with only these needs no name lookup. */
+	constexpr uint64 UE4PropertyCastFlags = static_cast<uint64>(
+		EClassCastFlags::Field | EClassCastFlags::Property | EClassCastFlags::NumericProperty | EClassCastFlags::Int8Property
+		| EClassCastFlags::ByteProperty | EClassCastFlags::IntProperty | EClassCastFlags::FloatProperty | EClassCastFlags::UInt64Property
+		| EClassCastFlags::ClassProperty | EClassCastFlags::UInt32Property | EClassCastFlags::InterfaceProperty | EClassCastFlags::NameProperty
+		| EClassCastFlags::StrProperty | EClassCastFlags::ObjectProperty | EClassCastFlags::BoolProperty | EClassCastFlags::UInt16Property
+		| EClassCastFlags::StructProperty | EClassCastFlags::ArrayProperty | EClassCastFlags::Int64Property | EClassCastFlags::DelegateProperty
+		| EClassCastFlags::MulticastDelegateProperty | EClassCastFlags::ObjectPropertyBase | EClassCastFlags::WeakObjectProperty
+		| EClassCastFlags::LazyObjectProperty | EClassCastFlags::SoftObjectProperty | EClassCastFlags::TextProperty | EClassCastFlags::Int16Property
+		| EClassCastFlags::DoubleProperty | EClassCastFlags::SoftClassProperty | EClassCastFlags::MapProperty | EClassCastFlags::SetProperty
+		| EClassCastFlags::EnumProperty | EClassCastFlags::MulticastInlineDelegateProperty | EClassCastFlags::MulticastSparseDelegateProperty
+		| EClassCastFlags::FieldPathProperty);
+
+	constexpr int32 MaxFieldClassDepth = 8;
+
+	/* Flags of every FFieldClass met so far, worked out once per class. The engine never frees an FFieldClass. */
+	std::unordered_map<const void*, EClassCastFlags> FlagsByFieldClass;
+
+	/* Last class met in each slot, so most calls cost one comparison instead of a hash map lookup. */
+	std::array<std::pair<const void*, EClassCastFlags>, 64> RecentFieldClasses = {};
+
+	/* The UE5 flags given by the names of the class and of its parents (none when Off::FFieldClass::SuperClass is -1). */
+	uint64 GetNamedUE5CastFlags(UEFFieldClass FieldClass)
+	{
+		uint64 Flags = 0;
+
+		for (int32 Depth = 0; FieldClass && Depth < MaxFieldClassDepth; Depth++)
+		{
+			const std::string Name = FieldClass.GetName();
+
+			for (const FNamedCastFlag& Named : UE5PropertyCastFlags)
+			{
+				if (Name == Named.ClassName)
+					Flags |= static_cast<uint64>(Named.Flag);
+			}
+
+			FieldClass = FieldClass.GetSuper();
+
+			if (FieldClass && Platform::IsBadReadPtr(FieldClass.GetAddress()))
+				break;
+		}
+
+		return Flags;
+	}
+
+	EClassCastFlags IdentifyCastFlags(const void* FieldClass, EClassCastFlags RawFlags)
+	{
+		const uint64 Raw = static_cast<uint64>(RawFlags);
+		const uint64 RawUE5Flags = Raw & UE5PropertyCastFlagsMask;
+
+		const UEFFieldClass NamedClass(const_cast<void*>(FieldClass));
+		const uint64 NamedUE5Flags = GetNamedUE5CastFlags(NamedClass);
+
+		/* Without readable parents, a class that is not itself a UE5 kind may inherit a UE5 flag: keep the flags of the engine. */
+		if (Off::FFieldClass::SuperClass == -1 && NamedUE5Flags == 0)
+			return RawFlags;
+
+		if (RawUE5Flags != NamedUE5Flags)
+			Log::Warning("Property class '{}' has the cast flags 0x{:016X} instead of 0x{:016X} (modified engine), its kind is taken from its name.", NamedClass.GetName(), RawUE5Flags, NamedUE5Flags);
+
+		return static_cast<EClassCastFlags>((Raw & ~UE5PropertyCastFlagsMask) | NamedUE5Flags);
+	}
+}
+
+EClassCastFlags UEFFieldClass::NormalizeCastFlags(const void* FieldClass, EClassCastFlags RawFlags)
+{
+	/* Most classes: only UE4 kinds. A UE5 kind, or a kind on a moved or unknown flag, carries another bit. */
+	if (!Settings::Internal::bIdentifyUE5PropertiesByName || !FieldClass || (static_cast<uint64>(RawFlags) & ~UE4PropertyCastFlags) == 0)
+		return RawFlags;
+
+	std::pair<const void*, EClassCastFlags>& Recent = RecentFieldClasses[(reinterpret_cast<uintptr_t>(FieldClass) >> 4) % RecentFieldClasses.size()];
+
+	if (Recent.first == FieldClass)
+		return Recent.second;
+
+	auto It = FlagsByFieldClass.find(FieldClass);
+
+	if (It == FlagsByFieldClass.end())
+		It = FlagsByFieldClass.emplace(FieldClass, IdentifyCastFlags(FieldClass, RawFlags)).first;
+
+	Recent = { FieldClass, It->second };
+
+	return It->second;
+}
 
 void* UEFFieldClass::GetAddress()
 {
@@ -23,7 +140,7 @@ EFieldClassID UEFFieldClass::GetId() const
 
 EClassCastFlags UEFFieldClass::GetCastFlags() const
 {
-	return *reinterpret_cast<EClassCastFlags*>(Class + Off::FFieldClass::CastFlags);
+	return NormalizeCastFlags(Class, *reinterpret_cast<EClassCastFlags*>(Class + Off::FFieldClass::CastFlags));
 }
 
 EClassFlags UEFFieldClass::GetClassFlags() const
@@ -33,6 +150,9 @@ EClassFlags UEFFieldClass::GetClassFlags() const
 
 UEFFieldClass UEFFieldClass::GetSuper() const
 {
+	if (Off::FFieldClass::SuperClass == -1)
+		return UEFFieldClass(nullptr);
+
 	return UEFFieldClass(*reinterpret_cast<void**>(Class + Off::FFieldClass::SuperClass));
 }
 

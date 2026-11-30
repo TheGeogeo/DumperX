@@ -489,7 +489,14 @@ namespace
 			EClassCastFlags CastFlags = EClassCastFlags::None;
 
 			if (!FieldClass || !TryCopy(&CastFlags, FieldClass + Off::FFieldClass::CastFlags, sizeof(CastFlags)))
+			{
 				CastFlags = EClassCastFlags::None;
+			}
+			else
+			{
+				/* Same flags as UEFFieldClass::GetCastFlags(), which the generators read later. */
+				CastFlags = UEFFieldClass::NormalizeCastFlags(FieldClass, CastFlags);
+			}
 
 			RemapFieldOwner(Copy);
 			RemapField(Copy + Off::FField::Next);

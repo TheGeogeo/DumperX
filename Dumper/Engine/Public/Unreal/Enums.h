@@ -272,13 +272,14 @@ enum class EClassCastFlags : uint64
 	MulticastInlineDelegateProperty     = 0x0004000000000000,
 	MulticastSparseDelegateProperty		= 0x0008000000000000,
 	FieldPathProperty					= 0x0010000000000000,
-	// Removed							= 0x0200000000000000,
-	// Removed							= 0x0400000000000000,
+	// Removed							= 0x0020000000000000, // ObjectPtrProperty (early UE5)
+	// Removed							= 0x0040000000000000, // ClassPtrProperty (early UE5)
 	LargeWorldCoordinatesRealProperty	= 0x0080000000000000,
 	OptionalProperty					= 0x0100000000000000,
 	VValueProperty						= 0x0200000000000000,
-	VerseVMClass						= 0x0400000000000000,
-	VRestValueProperty					= 0x0800000000000000,
+	VerseVMClass						= 0x0400000000000000, // UE5.4 only (UClass)
+	VRestValueProperty					= 0x0400000000000000, // UE5.5+ (FField), took over the bit of VerseVMClass
+	VerseStringProperty					= 0x0800000000000000, // UE5.6+
 	Utf8StrProperty						= 0x1000000000000000,
 	AnsiStrProperty						= 0x2000000000000000,
 	VCellProperty						= 0x4000000000000000,
@@ -594,6 +595,7 @@ static std::string StringifyClassCastFlags(EClassCastFlags CastFlags)
 	if (CastFlags & EClassCastFlags::VValueProperty) { RetFlags += "VValueProperty, "; }
 	if (CastFlags & EClassCastFlags::VerseVMClass) { RetFlags += "VerseVMClass, "; }
 	if (CastFlags & EClassCastFlags::VRestValueProperty) { RetFlags += "VRestValueProperty, "; }
+	if (CastFlags & EClassCastFlags::VerseStringProperty) { RetFlags += "VerseStringProperty, "; }
 
 	return RetFlags.size() > 2 ? RetFlags.erase(RetFlags.size() - 2) : RetFlags;
 }

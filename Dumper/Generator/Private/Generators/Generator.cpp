@@ -20,6 +20,8 @@ inline void InitSettings()
 
 	Settings::InitObjectPtrPropertySettings();
 	Settings::InitArrayDimSizeSettings();
+
+	Settings::InitUE5PropertyCastFlagSettings();
 }
 
 

@@ -201,6 +201,9 @@ R"(
 
 		/* Whether this game uses uint8 for UEProperty::ArrayDim, instead of int32 */
 		inline bool bUseUint8ArrayDim = false;
+
+		/* Whether the property kinds added in UE5 are identified by the name of their FFieldClass (UEFFieldClass::NormalizeCastFlags()), which a modified engine may give other cast flags */
+		inline bool bIdentifyUE5PropertiesByName = false;
 	}
 
 	extern void InitWeakObjectPtrSettings();
@@ -208,4 +211,6 @@ R"(
 
 	extern void InitObjectPtrPropertySettings();
 	extern void InitArrayDimSizeSettings();
+
+	extern void InitUE5PropertyCastFlagSettings();
 }

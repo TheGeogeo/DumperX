@@ -46,6 +46,10 @@ public:
 	std::string GetName() const;
 	std::string GetValidName() const;
 	std::string GetCppName() const;
+
+public:
+	/* 'RawFlags' of 'FieldClass' with the flags of the property kinds added in UE5 taken from the class name, once Settings::Internal::bIdentifyUE5PropertiesByName is set. */
+	static EClassCastFlags NormalizeCastFlags(const void* FieldClass, EClassCastFlags RawFlags);
 };
 
 class UEFField

@@ -8,6 +8,7 @@
 #include "Unreal/UnrealObjects.h"
 #include "Unreal/ObjectArray.h"
 #include "Logging/Log.h"
+#include "Platform.h"
 
 #pragma comment(lib, "Shell32.lib")
 #pragma comment(lib, "Ole32.lib")
@@ -109,6 +110,48 @@ void Settings::InitArrayDimSizeSettings()
 
 	Settings::Internal::bUseUint8ArrayDim = false;
 	Log::Info("bUseUint8ArrayDim = {}", Settings::Internal::bUseUint8ArrayDim);
+}
+
+void Settings::InitUE5PropertyCastFlagSettings()
+{
+	/* Before UE4.25 properties are UObjects: their cast flags come from their UClass. */
+	if (!Settings::Internal::bUseFProperty)
+		return;
+
+	/*
+	* FFieldClass::SuperClass is only used to find the UE5 kind a property class derives from. Verify it with the class of FVector::X
+	* (FloatProperty in UE4, DoubleProperty or LargeWorldCoordinatesRealProperty in UE5), whose parents lead to NumericProperty.
+	* Only cast flags are read, at their verified offset, so a wrong SuperClass offset can't make the name lookup read garbage.
+	*/
+	constexpr EClassCastFlags NumericPropertyFlags = EClassCastFlags::Field | EClassCastFlags::Property | EClassCastFlags::NumericProperty;
+
+	bool bIsSuperClassValid = false;
+
+	if (const UEStruct Vector = ObjectArray::FindStructFast("Vector"))
+	{
+		if (const UEProperty X = Vector.FindMember("X"))
+		{
+			const uint8* FieldClass = static_cast<const uint8*>(X.GetClass().second.GetAddress());
+
+			for (int32 Depth = 0; FieldClass && Depth < 3 && !bIsSuperClassValid; Depth++)
+			{
+				FieldClass = *reinterpret_cast<const uint8* const*>(FieldClass + Off::FFieldClass::SuperClass);
+
+				if (!FieldClass || Platform::IsBadReadPtr(FieldClass) || Platform::IsBadReadPtr(FieldClass + Off::FFieldClass::CastFlags))
+					break;
+
+				bIsSuperClassValid = *reinterpret_cast<const EClassCastFlags*>(FieldClass + Off::FFieldClass::CastFlags) == NumericPropertyFlags;
+			}
+		}
+	}
+
+	if (!bIsSuperClassValid)
+	{
+		Off::FFieldClass::SuperClass = -1;
+		Log::Warning("FFieldClass::SuperClass could not be verified, the UE5 property kinds are identified without their parent classes.");
+	}
+
+	Settings::Internal::bIdentifyUE5PropertiesByName = true;
 }
 
 static void InitDefaultSDKGenerationPath()
