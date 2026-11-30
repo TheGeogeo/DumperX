@@ -9,5 +9,6 @@
 | [Troubleshooting](troubleshooting.md) | Override offsets, investigate a crash, fix SDK compilation errors, report an issue. |
 | [Building](building.md) | Build the dumper with Visual Studio, CMake or Xmake. |
 | [Architecture](architecture.md) | Find your way in the code before contributing. |
+| [Contributing](../CONTRIBUTING.md) | Prepare, test and submit a change. |
 | [Credits](credits.md) | See where DumperX comes from and which third-party libraries it includes. |
 | [Third-party notices](third-party-notices.md) | Read the license texts of the included libraries. |
