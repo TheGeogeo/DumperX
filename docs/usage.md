@@ -2,7 +2,7 @@
 
 ## Running a dump
 
-1. [Build](building.md) `Dumper-7.dll`, or download the `Dumper-7_x64-Release` artifact of the latest CI run.
+1. [Build](building.md) `Dumper-7.dll`.
 2. Start the game and wait until it reaches a state where the types you need are loaded, usually the main menu or a map.
 3. Inject the DLL into the game process with a DLL injector.
 4. A console window opens. By default, the dumper asks which mode to use:

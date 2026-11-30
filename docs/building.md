@@ -9,8 +9,6 @@ Dumper-7 is a Windows DLL. Build it in the **Release | x64** configuration unles
 
 ## Visual Studio (reference build)
 
-The solution is the build used by the CI.
-
 1. Open `Dumper-7.sln`.
 2. Select the `Release` configuration and the `x64` platform.
 3. Build the `Dumper-7` project.
@@ -33,7 +31,7 @@ Use the `Debug | x64` configuration to investigate a crash of the dumper: attach
 
 ## CMake and Xmake
 
-`CMakeLists.txt` (with `CMakePresets.json`) and `xmake.lua` are provided as alternatives. They are not built by the CI, so they can lag behind the Visual Studio project. Both compile as C++23; CMake 3.20 or later is required.
+`CMakeLists.txt` (with `CMakePresets.json`) and `xmake.lua` are provided as alternatives. They can lag behind the Visual Studio project, which is the reference build. Both compile as C++23; CMake 3.20 or later is required.
 
 ### CMake
 
@@ -56,10 +54,3 @@ xmake build
 Output goes to `Bin/Release/` (or `Bin/Debug/` with `-m debug`). To generate a Visual Studio project: `xmake project -k vsxmake2022 -m "debug;release"`.
 
 Xmake support was contributed by [Omega172](https://github.com/Omega172).
-
-## Continuous integration
-
-| Workflow | Trigger | Result |
-| --- | --- | --- |
-| [`build.yml`](../.github/workflows/build.yml) | Push to `main`, `v*` tags | Builds Release x64 and uploads the `Dumper-7_x64-Release` artifact (DLL and PDB). |
-| [`pr-build.yml`](../.github/workflows/pr-build.yml) | Pull requests to `main` | Compile-only check. |

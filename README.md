@@ -6,7 +6,6 @@
 
 **Runtime SDK generator for Unreal Engine 4 and 5 games.**
 
-[![Build](https://github.com/TheGeogeo/Dumper-7/actions/workflows/build.yml/badge.svg)](https://github.com/TheGeogeo/Dumper-7/actions/workflows/build.yml)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D6)
 ![Unreal Engine](https://img.shields.io/badge/Unreal%20Engine-4%20%7C%205-313131)
 ![C++](https://img.shields.io/badge/C%2B%2B-23-00599C)
@@ -33,7 +32,7 @@ No engine source, symbols or hard-coded offsets are needed: the dumper finds the
 
 ## Quick start
 
-1. [Build](docs/building.md) `Dumper-7.dll` in **Release | x64**, or download the `Dumper-7_x64-Release` artifact of the latest [CI run](https://github.com/TheGeogeo/Dumper-7/actions/workflows/build.yml).
+1. [Build](docs/building.md) `Dumper-7.dll` in **Release | x64**.
 2. Start the game and inject the DLL with a DLL injector.
 3. In the console that opens, press **F8** for a normal dump, or **F7** for [multi-capture](docs/usage.md#multi-capture).
 4. Find the SDK in `C:\Dumper-7\<GameVersion>-<GameName>\`.
@@ -66,7 +65,7 @@ The [`docs`](docs/README.md) folder is the reference documentation:
 | [Output files](docs/output.md) | Layout of the output folder and purpose of each file. |
 | [Using the SDK](docs/using-the-sdk.md) | Compiling and using the generated SDK in a DLL project. |
 | [Troubleshooting](docs/troubleshooting.md) | Offset overrides, crashes, SDK compilation errors, reporting issues. |
-| [Building](docs/building.md) | Visual Studio, CMake and Xmake builds, CI. |
+| [Building](docs/building.md) | Visual Studio, CMake and Xmake builds. |
 | [Architecture](docs/architecture.md) | How the code is organized, for contributors. |
 
 ## Reporting issues
