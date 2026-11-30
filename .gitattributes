@@ -1,2 +1,3 @@
-Dumper/ExternalDependencies/* linguist-vendored
-ExternalDependencies/* linguist-vendored
+# Third-party libraries: excluded from GitHub's language statistics
+Dumper/Utils/Compression/** linguist-vendored
+Dumper/Utils/Json/** linguist-vendored
