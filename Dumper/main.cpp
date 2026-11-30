@@ -69,7 +69,7 @@ static bool AskForMultiCapture()
 	const std::string CaptureKeyName = GetKeyName(Settings::Config::CaptureKey);
 	const std::string GenerateKeyName = GetKeyName(Settings::Config::GenerateKey);
 
-	Log::Prompt("Use multi-capture? Press {} for yes (capture several game states, then generate one SDK), or {} for no (normal dump).", CaptureKeyName, GenerateKeyName);
+	Log::Prompt("Use multi-capture? Press {} for yes (captures this game state now, then capture other states and generate one SDK), or {} for no (normal dump).", CaptureKeyName, GenerateKeyName);
 	Log::Info("Set 'MultiCapture=0' (no) or 'MultiCapture=1' (yes) in Dumper-7.ini to skip this question.");
 
 	FKeyPress Yes(Settings::Config::CaptureKey);
@@ -100,8 +100,8 @@ static bool ShouldUseMultiCapture()
 	}
 }
 
-/* Captures the game's types on each CaptureKey press, returns when GenerateKey is pressed. */
-static void WaitForCaptures()
+/* Captures the game's types on each CaptureKey press, returns when GenerateKey is pressed. 'bCaptureNow' captures the current game state first. */
+static void WaitForCaptures(bool bCaptureNow)
 {
 	const std::string CaptureKeyName = GetKeyName(Settings::Config::CaptureKey);
 	const std::string GenerateKeyName = GetKeyName(Settings::Config::GenerateKey);
@@ -111,7 +111,9 @@ static void WaitForCaptures()
 	if (Settings::Config::CaptureKey == Settings::Config::GenerateKey)
 		Log::Warning("'CaptureKey' and 'GenerateKey' are the same key, set different keys in Dumper-7.ini.");
 
-	Log::Prompt("Press {} in each game state to capture (menu, maps, ...), then {} to generate the SDK.", CaptureKeyName, GenerateKeyName);
+	/* The prompt after each capture tells what to press next. */
+	if (!bCaptureNow)
+		Log::Prompt("Press {} in each game state to capture (menu, maps, ...), then {} to generate the SDK.", CaptureKeyName, GenerateKeyName);
 
 	FKeyPress Capture(Settings::Config::CaptureKey);
 	FKeyPress Generate(Settings::Config::GenerateKey);
@@ -137,6 +139,9 @@ static void WaitForCaptures()
 		Log::Success("Captured {} new objects ({} in total, {} MB) in {:.0f}ms.", Result.NumNewObjects, Result.NumObjects, Result.MemoryUsage / (1024 * 1024), CaptureTime.count());
 		Log::Prompt("Press {} to capture another game state, or {} to generate the SDK.", CaptureKeyName, GenerateKeyName);
 	};
+
+	if (bCaptureNow)
+		CaptureGameState();
 
 	while (true)
 	{
@@ -165,11 +170,13 @@ DWORD MainThread(HMODULE Module)
 
 	Log::Section("Start");
 
+	/* Answering the startup question with CaptureKey also captures the current game state. */
+	const bool bIsAskingForMultiCapture = Settings::Config::MultiCaptureMode == Settings::Config::EMultiCaptureMode::Ask;
 	const bool bUseMultiCapture = ShouldUseMultiCapture();
 
 	if (bUseMultiCapture)
 	{
-		WaitForCaptures();
+		WaitForCaptures(bIsAskingForMultiCapture);
 	}
 	else
 	{
