@@ -13,7 +13,7 @@
 9. Add a `DllMain` function and a `MainThread` function (See code [here](#code))
 
 ## Including the SDK into the project
-1. Take the contents of your CppSDK folder (by default `<Downloads>\Dumper-7\GameVersion-GameName\CppSDK`) \
+1. Take the contents of your CppSDK folder (by default `C:\Dumper-7\GameVersion-GameName\CppSDK`) \
    ![image](https://github.com/Encryqed/Dumper-7/assets/64608145/5a9404a7-1b49-4fd2-a3fa-a7467f18f39a)
 2. Drop the contents into your VS projects' directory \
   ![image](https://github.com/Encryqed/Dumper-7/assets/64608145/14d4bb1b-8a23-43f8-8994-8bdae25af005)
