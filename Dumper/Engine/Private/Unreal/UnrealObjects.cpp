@@ -678,7 +678,7 @@ std::vector<std::pair<FName, int64>> UEEnum::GetNameValuePairs() const
 		{
 			/* This is a hacky workaround for UEnum::Names which sometimes store the enum-value and sometimes don't. I've seen much of UE, but what drugs did some devs take???? */
 			//Settings::Internal::bIsEnumNameOnly = EnumNames[0].Second != 0 || EnumNames[1].Second != 1;
-			// TODO (encryqed): Bruder was??? fix das mal iwi das geht nur durch hardcode idk frag fisch 
+			// TODO: find a reliable way to detect whether UEnum::Names stores the values, only hardcoding it works for now
 			Settings::Internal::bIsEnumNameOnly = false;
 		};
 

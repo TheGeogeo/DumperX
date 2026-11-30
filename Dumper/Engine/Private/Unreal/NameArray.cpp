@@ -388,7 +388,7 @@ bool NameArray::TryFindNameArray_Windows()
 		return true;
 	}
 
-	// TODO (encryqed): Fix below for 32-bit ue shit 
+	// TODO: Fix below for 32-bit ue shit 
 
 	/* Call GetNames to retreive the pointer to the allocation of the name-table, used for later comparison */
 	void* Names = reinterpret_cast<GetNameType>(Address)();
@@ -422,7 +422,7 @@ bool NameArray::TryFindNamePool_Windows()
 {
 #ifdef PLATFORM_WINDOWS
 
-	// TODO (encryqed): Fix this below for 32-bit ue games ig?
+	// TODO: Fix this below for 32-bit ue games ig?
 
 	/* Number of bytes we want to search for an indirect call to InitializeSRWLock */
 	constexpr int32 InitSRWLockSearchRange = 0x50;
