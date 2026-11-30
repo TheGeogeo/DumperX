@@ -11,7 +11,7 @@
 
 namespace
 {
-	/* Folder of the executable the dumper is injected into. Dumper-7.ini is looked up there, and relative paths start from it. */
+	/* Folder of the executable the dumper is injected into. DumperX.ini is looked up there, and relative paths start from it. */
 	std::filesystem::path GetGameDirectory()
 	{
 		/* Longest path Windows supports. */
@@ -53,7 +53,7 @@ void Settings::InitWeakObjectPtrSettings()
 
 	Settings::Internal::bIsWeakObjectPtrWithoutTag = Asset.GetSize() <= (SizeOfSoftObjectPath + SizeOfFFWeakObjectPtr);
 
-	//std::cerr << std::format("\nDumper-7: bIsWeakObjectPtrWithoutTag = {}\n", Settings::Internal::bIsWeakObjectPtrWithoutTag) << std::endl;
+	//std::cerr << std::format("\nDumperX: bIsWeakObjectPtrWithoutTag = {}\n", Settings::Internal::bIsWeakObjectPtrWithoutTag) << std::endl;
 }
 
 void Settings::InitLargeWorldCoordinateSettings()
@@ -77,7 +77,7 @@ void Settings::InitLargeWorldCoordinateSettings()
 		/* Check the underlaying type of FVector::X. If it's double we're on UE5.0, or higher, and using large world coordinates. */
 	Settings::Internal::bUseLargeWorldCoordinates = XProperty.IsA(EClassCastFlags::DoubleProperty);
 
-	//std::cerr << std::format("\nDumper-7: bUseLargeWorldCoordinates = {}\n", Settings::Internal::bUseLargeWorldCoordinates) << std::endl;
+	//std::cerr << std::format("\nDumperX: bUseLargeWorldCoordinates = {}\n", Settings::Internal::bUseLargeWorldCoordinates) << std::endl;
 }
 
 void Settings::InitObjectPtrPropertySettings()
@@ -178,8 +178,8 @@ void Settings::Config::Load()
 	/* Not the folder the game was started from, which depends on the launcher or shortcut that started it. */
 	const fs::path GameDirectory = GetGameDirectory();
 
-	// Try local Dumper-7.ini
-	const std::string LocalPath = (GameDirectory / "Dumper-7.ini").string();
+	// Try local DumperX.ini
+	const std::string LocalPath = (GameDirectory / "DumperX.ini").string();
 	const char* ConfigPath = nullptr;
 
 	if (fs::exists(LocalPath)) 
@@ -194,7 +194,7 @@ void Settings::Config::Load()
 	// If no config found, use defaults
 	if (!ConfigPath) 
 	{
-		Log::Info("No Dumper-7.ini found at '{}' or '{}', using the default settings.", LocalPath, GlobalConfigPath);
+		Log::Info("No DumperX.ini found at '{}' or '{}', using the default settings.", LocalPath, GlobalConfigPath);
 		return;
 	}
 
@@ -212,10 +212,10 @@ void Settings::Config::Load()
 
 	// Check for output path override
 	char SDKPath[256] = {};
-	GetPrivateProfileStringA("Settings", "SDKGenerationPath", "C:/Dumper-7", SDKPath, sizeof(SDKPath), ConfigPath);
+	GetPrivateProfileStringA("Settings", "SDKGenerationPath", "C:/DumperX", SDKPath, sizeof(SDKPath), ConfigPath);
 
 	// Path issues are generally resolved during generation but its better to catch during config load
-	if (strcmp(SDKPath, "C:/Dumper-7") != 0)
+	if (strcmp(SDKPath, "C:/DumperX") != 0)
 	{
 		try
 		{

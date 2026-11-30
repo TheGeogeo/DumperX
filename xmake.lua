@@ -1,8 +1,8 @@
-set_project("Dumper-7")
+set_project("DumperX")
 add_rules("mode.debug", "mode.release")
 set_languages("c++latest", "clatest")
 
-target("Dumper-7")
+target("DumperX")
     set_kind("shared")
 
     add_files("Dumper/**.cpp")

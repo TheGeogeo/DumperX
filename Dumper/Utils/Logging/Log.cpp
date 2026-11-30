@@ -15,7 +15,7 @@ namespace
 	constexpr int32_t ProgressBarWidth = 24;
 	constexpr auto ProgressRedrawInterval = std::chrono::milliseconds(100);
 
-	constexpr const char* HeaderText = "Dumper-7 by me, you & him";
+	constexpr const char* HeaderText = "DumperX";
 
 	/* Virtual terminal sequences, only written when the console supports them. */
 	constexpr const wchar_t* Reset = L"\x1b[0m";

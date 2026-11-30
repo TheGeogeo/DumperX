@@ -263,7 +263,7 @@ std::string DumpspaceGenerator::GetMemberTypeStr(UEProperty Property, std::strin
 		if (UEEnum Enum = Member.Cast<UEEnumProperty>().GetEnum())
 			return GetEnumPrefixedName(Enum);
 
-		return "NamelessEnumIGuessIdkWhatToPutHereWithRegardsTheGuyFromDumper7";
+		return "NamelessEnumIGuessIdkWhatToPutHereWithRegardsTheGuyFromDumperX";
 	}
 	else if (Flags & EClassCastFlags::InterfaceProperty)
 	{

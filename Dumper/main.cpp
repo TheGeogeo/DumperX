@@ -70,7 +70,7 @@ static bool AskForMultiCapture()
 	const std::string GenerateKeyName = GetKeyName(Settings::Config::GenerateKey);
 
 	Log::Prompt("Use multi-capture? Press {} for yes (captures this game state now, then capture other states and generate one SDK), or {} for no (normal dump).", CaptureKeyName, GenerateKeyName);
-	Log::Info("Set 'MultiCapture=0' (no) or 'MultiCapture=1' (yes) in Dumper-7.ini to skip this question.");
+	Log::Info("Set 'MultiCapture=0' (no) or 'MultiCapture=1' (yes) in DumperX.ini to skip this question.");
 
 	FKeyPress Yes(Settings::Config::CaptureKey);
 	FKeyPress No(Settings::Config::GenerateKey);
@@ -109,7 +109,7 @@ static void WaitForCaptures(bool bCaptureNow)
 	Log::Section("Multi-capture");
 
 	if (Settings::Config::CaptureKey == Settings::Config::GenerateKey)
-		Log::Warning("'CaptureKey' and 'GenerateKey' are the same key, set different keys in Dumper-7.ini.");
+		Log::Warning("'CaptureKey' and 'GenerateKey' are the same key, set different keys in DumperX.ini.");
 
 	/* The prompt after each capture tells what to press next. */
 	if (!bCaptureNow)
@@ -183,7 +183,7 @@ DWORD MainThread(HMODULE Module)
 		Settings::Config::DelayDumperStart();
 	}
 
-	Log::Milestone(Log::ELevel::Success, "Started Generation [Dumper-7]!");
+	Log::Milestone(Log::ELevel::Success, "Started Generation [DumperX]!");
 	auto DumpStartTime = std::chrono::high_resolution_clock::now();
 
 	if (bUseMultiCapture)
@@ -243,7 +243,7 @@ DWORD MainThread(HMODULE Module)
 	{
 		if (Unload.WasPressed() || Settings::Config::bShouldAutoUnload)
 		{
-			Log::Info("Unloaded [Dumper-7]");
+			Log::Info("Unloaded [DumperX]");
 			Log::Shutdown();
 
 			FreeLibraryAndExitThread(Module, 0);

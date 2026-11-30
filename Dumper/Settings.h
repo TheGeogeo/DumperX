@@ -15,7 +15,7 @@ namespace Settings
 		constexpr const char* DefaultModuleName = nullptr;
 	}
   
-	inline constexpr const char* GlobalConfigPath = "C:/Dumper-7/Dumper-7.ini";
+	inline constexpr const char* GlobalConfigPath = "C:/DumperX/DumperX.ini";
 
 	namespace Config
 	{
@@ -58,11 +58,11 @@ namespace Settings
 
 	namespace Generator
 	{
-		/* Per-field: nonempty compile-time (or in-process) assignment of that field is kept; empty fields are filled from Kismet. Not Dumper-7.ini. */
+		/* Per-field: nonempty compile-time (or in-process) assignment of that field is kept; empty fields are filled from Kismet. Not DumperX.ini. */
 		inline std::string GameName = "";
 		inline std::string GameVersion = "";
 
-		inline std::string SDKGenerationPath = "C:/Dumper-7";
+		inline std::string SDKGenerationPath = "C:/DumperX";
 
 		/* Whether to use a timestamp suffix for backup folders instead of "_OLD", allowing unlimited backups */
 		inline bool bCreateUniqueBackups = false;
@@ -139,8 +139,8 @@ R"(
 		/* Generates a dedicated file defining macros for static asserts (Make sure InlineAssertions are off) */
 		inline constexpr bool bGenerateAssertionFile = true;
 
-		/* Prefix for assertion macros in assertion file. Example for "MyPackage_params.hpp": #define DUMPER7_ASSERTS_PARAMS_MyPackage */
-		inline constexpr const char* AssertionMacroPrefix = "DUMPER7_ASSERTS_";
+		/* Prefix for assertion macros in assertion file. Example for "MyPackage_params.hpp": #define DUMPERX_ASSERTS_PARAMS_MyPackage */
+		inline constexpr const char* AssertionMacroPrefix = "DUMPERX_ASSERTS_";
 
 
 		/* Adds static_assert for struct-size, as well as struct-alignment */
