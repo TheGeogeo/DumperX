@@ -1,4 +1,4 @@
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Set compiler options for different compilers and build types
 
@@ -13,8 +13,8 @@ set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} ${COMMON_CXX_FLAGS_RELEA
 
 # MSVC specific options
 if(MSVC)
-    # Enable multiprocessor compilation for MSVC
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /MP /std:c++20")
+    # Enable multiprocessor compilation for MSVC (the C++ standard flag comes from CMAKE_CXX_STANDARD)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /MP")
     message(STATUS "Enabled multiprocessor compilation for MSVC")
 
     # Disable warnings for release build only
@@ -28,9 +28,8 @@ if(MSVC)
 
 # Clang specific options
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    # Set modern C++20 standard
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++20")
-    message(STATUS "Using Clang with C++20 standard")
+    # The C++23 standard flag comes from CMAKE_CXX_STANDARD
+    message(STATUS "Using Clang with C++23 standard")
     
     # Add warnings and optimizations
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -Wno-unused-parameter")
@@ -117,9 +116,8 @@ elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 
 # GCC specific options
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU")
-    # Set modern C++20 standard
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++20")
-    message(STATUS "Using GCC with C++20 standard")
+    # The C++23 standard flag comes from CMAKE_CXX_STANDARD
+    message(STATUS "Using GCC with C++23 standard")
     
     # Add warnings and optimizations
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -Wno-unused-parameter")

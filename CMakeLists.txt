@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.15...4.0)
+cmake_minimum_required(VERSION 3.20...4.0)
 
 # Ninja generator does not support platform specification
 if(CMAKE_GENERATOR MATCHES "Ninja")
@@ -24,7 +24,7 @@ file(GLOB_RECURSE CPP_SOURCES
 
 add_library(${PROJECT_NAME} SHARED ${CPP_SOURCES})
 
-target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_20)
+target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_23)
 
 # Include directories
 target_include_directories(${PROJECT_NAME} PRIVATE
