@@ -360,14 +360,27 @@ MigrationBackup/
 
 # VSCode
 .vscode/
+*.code-workspace
 
 # CMake
 out/
+compile_commands.json
 
 # Progress tracking (planning-and-progress-tracking skill)
 [Tt]racking/
 
 # AI agent files
 .claude/
+.codex/
+.agents/
 AGENTS.md
 CLAUDE.md
+CLAUDE.local.md
+
+# Local dumper configuration
+Dumper-7.ini
+
+# OS files
+Thumbs.db
+desktop.ini
+.DS_Store
