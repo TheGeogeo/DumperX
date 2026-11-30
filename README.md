@@ -1,135 +1,82 @@
+<div align="center">
+
+<img src="docs/icon_ue_dumper.png" alt="Dumper-7 logo" width="160">
 
 # Dumper-7
 
-SDK Generator for all Unreal Engine games. Supported versions are all of UE4 and UE5.
+**Runtime SDK generator for Unreal Engine 4 and 5 games.**
 
-## How to use
+[![Build](https://github.com/TheGeogeo/Dumper-7/actions/workflows/build.yml/badge.svg)](https://github.com/TheGeogeo/Dumper-7/actions/workflows/build.yml)
+![Platform](https://img.shields.io/badge/platform-Windows-0078D6)
+![Unreal Engine](https://img.shields.io/badge/Unreal%20Engine-4%20%7C%205-313131)
+![C++](https://img.shields.io/badge/C%2B%2B-23-00599C)
 
-- Compile the dll in x64-Release
-- Inject the dll into your target game
-- The SDK is generated into the path specified by `Settings::SDKGenerationPath`, by default this is `C:\Dumper-7`
-- **See [UsingTheSDK](UsingTheSDK.md) for a guide to get started, or to migrate from an old SDK.**
+[Usage](docs/usage.md) · [Configuration](docs/configuration.md) · [Output](docs/output.md) · [Using the SDK](docs/using-the-sdk.md) · [Troubleshooting](docs/troubleshooting.md)
 
-## Overriding Offsets
+</div>
 
-- ### Only override any offsets if the generator doesn't find them, or if they are incorrect
-- All overrides are made in **Generator::InitEngineCore()** inside of **Generator.cpp**
+---
 
-- GObjects (see [GObjects-Layout](#overriding-gobjects-layout) too)
-  ```cpp
-  ObjectArray::Init(/*GObjectsOffset*/, /*ChunkSize*/, /*bIsChunked*/);
-  ```
-  ```cpp
-  /* Make sure only to use types which exist in the sdk (eg. uint8, uint64) */
-  InitObjectArrayDecryption([](void* ObjPtr) -> uint8* { return reinterpret_cast<uint8*>(uint64(ObjPtr) ^ 0x8375); });
-  ```
-- FName::AppendString
-  - Forcing GNames:
-    ```cpp
-    FName::Init(/*bForceGNames*/); // Useful if the AppendString offset is wrong
-    ```
-  - Overriding the offset:
-    ```cpp
-    FName::Init(/*OverrideOffset, OverrideType=[AppendString, ToString, GNames], bIsNamePool*/);
-    ```
-- ProcessEvent
-  ```cpp
-  Off::InSDK::InitPE(/*PEIndex*/);
-  ```
-## Overriding GObjects-Layout
-- Only add a new layout if GObjects isn't automatically found for your game.
-- Layout overrides are at roughly line 30 of `ObjectArray.cpp`
-- For UE4.11 to UE4.20 add the layout to `FFixedUObjectArrayLayouts`
-- For UE4.21 and higher add the layout to `FChunkedFixedUObjectArrayLayouts`
-- **Examples:**
-  ```cpp
-  FFixedUObjectArrayLayout // Default UE4.11 - UE4.20
-  {
-      .ObjectsOffset = 0x0,
-      .MaxObjectsOffset = 0x8,
-      .NumObjectsOffset = 0xC
-  }
-  ```
-  ```cpp
-  FChunkedFixedUObjectArrayLayout // Default UE4.21 and above
-  {
-      .ObjectsOffset = 0x00,
-      .MaxElementsOffset = 0x10,
-      .NumElementsOffset = 0x14,
-      .MaxChunksOffset = 0x18,
-      .NumChunksOffset = 0x1C,
-  }
-  ```
+Dumper-7 is a DLL that you inject into a running Unreal Engine game. It reads the engine's reflection data from memory (every class, struct, enum, function and property the game knows) and generates a C++ SDK that compiles, along with mapping files for other reverse-engineering tools.
 
-## Config File
-You can optionally dynamically change settings through a `Dumper-7.ini` file, instead of modifying `Settings.h`.
-- **Per-game**: Create `Dumper-7.ini` in the same directory as the game's exe file.
-- **Global**: Create `Dumper-7.ini` under `C:\Dumper-7`.
-- Profiles do not merge. In other words your global profile does not change the default settings.
-  
-- **SleepTimeout:**
-  - If non-zero dump will start after a delay
-  - Values under 1000 assumed to be in seconds, otherwise in milliseconds
-  - If both SleepTimeout and DumpKey are set whichever occurs first will trigger the dump
-- **DumpKey:** 
-  - If non-zero dump will start upon key press
-  - Value should be a hex or decimal integer corresponding to a [virtual keycode](https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes).
-  - Hex integers should start with 0x.
-- **SDKNamespaceName:**
-  - Changes the namespace in the generated files.
-- **SDKGenerationPath:**
-  - Generate output at the specified path instead of `C:/Dumper-7`.
-  - Paths are relative to game executable unless you use an absolute path including drive letter.
-  - Use `..` to access parent directories. Do not include quotes.
-- **LogFilePath:**
-  - Also write the dumper's output to this file. The console still shows it, and the file starts with the lines printed before the ini was read.
-- **ShouldAutoUnload:**
-  - If non-zero the dumper unloads itself after generation, instead of waiting for F6.
-- **ExecuteSDKTestScript:**
-  - Overrides `Settings::Debug::bExecuteSDKTestScript` (off by default). If non-zero the SDK compilation test script is executed after generation.
-- **MultiCapture:**
-  - `2` (default): ask in the console when the dumper starts. Press `CaptureKey` for multi-capture, or `GenerateKey` for a normal dump.
-  - `1`: always use multi-capture. `0`: never, the dumper behaves as before (SleepTimeout and DumpKey apply).
-  - See [Multi-capture](#multi-capture).
-- **CaptureKey:**
-  - Virtual keycode that captures the current game state in multi-capture mode. Default `0x76` (F7).
-- **GenerateKey:**
-  - Virtual keycode that generates the SDK from all captures in multi-capture mode. Default `0x77` (F8).
+No engine source, symbols or hard-coded offsets are needed: the dumper finds the engine structures and their offsets at runtime.
 
-### Multi-capture
-Many Blueprint classes are only in memory while the map that uses them is loaded, so a single dump misses them. In multi-capture mode:
-1. Press `CaptureKey` in each game state you want in the SDK (main menu, each map, ...). Each capture copies the reflection data that is loaded at that moment into the dumper's memory, and prints how many new objects it found.
-2. Press `GenerateKey` once to generate the SDK from all captures together.
+## Features
 
-Nothing is written to the game's memory. A capture keeps the game's object indices, so a single capture generates the same SDK as a normal dump. The generation can run only once, unload with F6 afterwards. The `GObjects-Dump` files list the captured copies, with their addresses in the dumper's memory. Editor-only metadata (editor builds) is not captured.
+- **C++ SDK** with the exact sizes, alignments and member offsets of the game, and callable wrappers for the game's functions.
+- **Automatic discovery** of GObjects, names, member offsets, `ProcessEvent` and `GWorld`, with [manual overrides](docs/troubleshooting.md#overriding-offsets) when a game needs them.
+- **UE4 and UE5 support**, including FProperty-based engines, large world coordinates, case-preserving names, and engines modified by the game's developer.
+- **Additional outputs**: `.usmap` mappings, IDA mappings, Dumpspace files and a full object dump.
+- **Multi-capture**: combine several game states (main menu, each map) into one SDK, so that level-specific Blueprint classes are included.
+- **Runtime configuration** with an optional `Dumper-7.ini`, per game or global.
+- **Clear output**: console grouped by phase, optional log file, and a summary of warnings and errors.
 
+## Quick start
 
-### Example:
+1. [Build](docs/building.md) `Dumper-7.dll` in **Release | x64**, or download the `Dumper-7_x64-Release` artifact of the latest [CI run](https://github.com/TheGeogeo/Dumper-7/actions/workflows/build.yml).
+2. Start the game and inject the DLL with a DLL injector.
+3. In the console that opens, press **F8** for a normal dump, or **F7** for [multi-capture](docs/usage.md#multi-capture).
+4. Find the SDK in `C:\Dumper-7\<GameVersion>-<GameName>\`.
+5. Press **F6** to unload the dumper.
+
+Then follow [Using the SDK](docs/using-the-sdk.md) to compile the SDK into your own project.
+
+## Configuration
+
+Settings can be changed without rebuilding through a `Dumper-7.ini` file, placed next to the executable you inject into (for most Unreal Engine games, in `Binaries\Win64\`) or in `C:\Dumper-7\`:
+
 ```ini
 [Settings]
+SDKGenerationPath=D:/Dumps
+SDKNamespaceName=SDK
+MultiCapture=0
 SleepTimeout=30
-SDKNamespaceName=MyOwnSDKNamespace
-DumpKey=0x77
-SDKGenerationPath=./
 ```
-- These settings would generate the SDK in the same folder as the game and would start after 30 seconds or upon pressing F8.
 
-## Issues
+See [Configuration](docs/configuration.md) for every key and for the compile-time options of `Settings.h`.
 
-If you have any issues using the Dumper, please create an Issue on this repository\
-and explain the problem **in detail**.
+## Documentation
 
-- Should your game be crashing while dumping, attach Visual Studios' debugger to the game and inject the Dumper-7.dll in debug-configuration.
-Then include screenshots of the exception causing the crash, a screenshot of the callstack, as well as the console output.
+The [`docs`](docs/README.md) folder is the reference documentation:
 
-- For compiler-errors in the SDK (first verify you followed all of the steps from [UsingTheSDK](UsingTheSDK.md) correctly):
-  1. Send screenshots of the errors in the error-window, make sure to select **`Build Only`**, not `Build + Intellisense`, as Intellisense often reports false positives.
-  2. Also send a screenshot of the first error in the **Output**-window (NOT the error-window) and one of the code location causing that exact error.
-  3. If you're able to fix the error (eg. missing padding in predefined struct, or incorrect use of macro name) please still report it in an issue with the fix included.
-  4. If you're not able to resolve the issue yourself please upload the entire generated folder (not just CppSDK) somewhere and attach the link to your issue.
+| Page | Content |
+| --- | --- |
+| [Usage](docs/usage.md) | Running a dump, multi-capture, keys, console and log file. |
+| [Configuration](docs/configuration.md) | `Dumper-7.ini` keys and compile-time settings. |
+| [Output files](docs/output.md) | Layout of the output folder and purpose of each file. |
+| [Using the SDK](docs/using-the-sdk.md) | Compiling and using the generated SDK in a DLL project. |
+| [Troubleshooting](docs/troubleshooting.md) | Offset overrides, crashes, SDK compilation errors, reporting issues. |
+| [Building](docs/building.md) | Visual Studio, CMake and Xmake builds, CI. |
+| [Architecture](docs/architecture.md) | How the code is organized, for contributors. |
 
-- Should your own dll-project crash, verify your code thoroughly to make sure the error actually lies within the generated SDK.
+## Reporting issues
+
+Open an issue with the game, its engine version, the full console output or log file, and the steps to reproduce. See [Reporting issues](docs/troubleshooting.md#reporting-issues) for what to attach for crashes and SDK compilation errors.
+
+## Disclaimer
+
+Dumper-7 reads and calls into the memory of the process it is injected into. Injecting it into an online game protected by an anti-cheat can violate the game's terms of service and get your account banned. Use it on games you are allowed to analyze.
 
 ## Credits
 
-Based on the original [Dumper-7](https://github.com/Encryqed/Dumper-7) by Encryqed.
+Based on the original [Dumper-7](https://github.com/Encryqed/Dumper-7) by Encryqed, and on the work of its contributors.

@@ -1,0 +1,47 @@
+# Usage
+
+## Running a dump
+
+1. [Build](building.md) `Dumper-7.dll`, or download the `Dumper-7_x64-Release` artifact of the latest CI run.
+2. Start the game and wait until it reaches a state where the types you need are loaded, usually the main menu or a map.
+3. Inject the DLL into the game process with a DLL injector.
+4. A console window opens. By default, the dumper asks which mode to use:
+   - **F8**: normal dump, right away.
+   - **F7**: [multi-capture](#multi-capture), starting with a capture of the current game state.
+5. When generation ends, the SDK is in `C:\Dumper-7\<GameVersion>-<GameName>\`. See [Output files](output.md).
+6. Press **F6** to unload the dumper.
+
+Set `MultiCapture=0` in [`Dumper-7.ini`](configuration.md) to skip the question and always run a normal dump. With `SleepTimeout` or `DumpKey` set, a normal dump waits for the delay or the key, so you can inject early and start the dump later.
+
+## Keys
+
+| Key | When | Action |
+| --- | --- | --- |
+| `DumpKey` (none by default) | Before a normal dump | Starts the dump. |
+| F7 (`CaptureKey`) | Startup question, then multi-capture | Chooses multi-capture and captures the current game state, then captures each new game state. |
+| F8 (`GenerateKey`) | Startup question, then multi-capture | Chooses a normal dump, then generates the SDK from all captures. |
+| F6 | After generation | Unloads the dumper. |
+
+Keys are read globally, so they work whether the game window has the focus or not.
+
+## Multi-capture
+
+Many Blueprint classes exist in memory only while the map that uses them is loaded, so a single dump misses them. Multi-capture combines several game states into one SDK:
+
+1. Press **F7** in each game state you want in the SDK: main menu, each map, and so on. Choosing multi-capture with F7 at the startup question already captures the current state. Each capture copies the reflection data loaded at that moment (classes, structs, enums, functions, properties) into the dumper's memory, and prints how many new objects it found.
+2. Press **F8** once to generate the SDK from all captures together.
+
+Things to know:
+
+- Nothing is written to the game's memory.
+- An object is captured once, identified by its path name. An object that was still loading during a capture is completed by a later capture.
+- Captured objects keep their index from the game, so a single capture produces the same SDK as a normal dump.
+- The game must still be running when you press F8: the game name and version are read from the live game.
+- Generation runs only once per injection. Unload with F6 to start over.
+- Editor-only metadata (`Metadata.json`) is not captured.
+
+## Console and log file
+
+Every message goes through one logger. The console groups lines by phase (GObjects, Names, Offsets, ProcessEvent, ..., SDK), times each generation step, and ends with a summary of the run's warnings and errors, if there were any.
+
+Set `LogFilePath` in `Dumper-7.ini` to also write the output to a file. The file is flushed after every line, so it is complete even if the game crashes during the dump. Attach it when you [report an issue](troubleshooting.md#reporting-issues).
