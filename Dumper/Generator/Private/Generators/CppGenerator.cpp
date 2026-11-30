@@ -6531,7 +6531,8 @@ struct std::formatter<SDK_NAMESPACE_NAME ::FText> : std::formatter<std::string>
 void CppGenerator::GenerateUnrealContainers(StreamType& UEContainersHeader)
 {
 	WriteFileHead(UEContainersHeader, nullptr, EFileType::UnrealContainers, 
-		"Container implementations with iterators. See https://github.com/Fischsalat/UnrealContainers", "#include <string>\n#include <stdexcept>\n#include <iostream>\n#include <optional>\n#include \"UtfN.hpp\"");
+		"Container implementations with iterators. See https://github.com/Fischsalat/UnrealContainers\n"
+		"// Copyright (c) 2026 Fischsalat, MIT License: https://github.com/Fischsalat/UnrealContainers/blob/master/LICENSE", "#include <string>\n#include <stdexcept>\n#include <iostream>\n#include <optional>\n#include \"UtfN.hpp\"");
 
 
 	UEContainersHeader << R"(
