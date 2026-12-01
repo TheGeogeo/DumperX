@@ -137,6 +137,17 @@ static void WaitForCaptures(bool bCaptureNow)
 		const std::chrono::duration<double, std::milli> CaptureTime = std::chrono::high_resolution_clock::now() - CaptureStartTime;
 
 		Log::Success("Captured {} new objects ({} in total, {} MB) in {:.0f}ms.", Result.NumNewObjects, Result.NumObjects, Result.MemoryUsage / (1024 * 1024), CaptureTime.count());
+
+		if (Result.NumCompletedObjects > 0)
+			Log::Info("Completed {} objects captured incomplete earlier.", Result.NumCompletedObjects);
+
+		/* Info only: a later capture usually completes them, and generation warns about the ones left. */
+		if (Result.NumLoadingObjects > 0 || Result.NumFreedObjects > 0)
+		{
+			Log::Info("{} captured objects are incomplete ({} still loading, {} freed during the capture). Capture again once the game is stable to complete them.",
+				Result.NumLoadingObjects + Result.NumFreedObjects, Result.NumLoadingObjects, Result.NumFreedObjects);
+		}
+
 		Log::Prompt("Press {} to capture another game state, or {} to generate the SDK.", CaptureKeyName, GenerateKeyName);
 	};
 
@@ -152,6 +163,12 @@ static void WaitForCaptures(bool bCaptureNow)
 		{
 			if (!Snapshot::HasCaptures())
 				CaptureGameState();
+
+			if (const int32 NumIncompleteObjects = Snapshot::GetNumIncompleteObjects(); NumIncompleteObjects > 0)
+			{
+				Log::Warning("{} captured objects stayed incomplete: their types may be incomplete in the SDK. To complete them, capture again once the game is stable before generating.",
+					NumIncompleteObjects);
+			}
 
 			return;
 		}

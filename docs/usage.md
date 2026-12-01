@@ -34,7 +34,8 @@ Many Blueprint classes exist in memory only while the map that uses them is load
 Things to know:
 
 - Nothing is written to the game's memory.
-- An object is captured once, identified by its path name. An object that was still loading during a capture is completed by a later capture.
+- An object is captured once, identified by its path name. An object that was still loading during a capture, or that the game freed while it was copied, is completed by a later capture.
+- Capture when the game is stable, not during a loading screen or a map transition. The console reports the objects a capture could not copy completely, and warns when generation starts if some are still incomplete; capture again once the game is stable to complete them.
 - Captured objects keep their index from the game, so a single capture produces the same SDK as a normal dump.
 - The game must still be running when you press F8: the game name and version are read from the live game.
 - Generation runs only once per injection. Unload with F6 to start over.

@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -118,8 +119,14 @@ namespace
 		/* Keyed by GetPathName(): GetFullName() drops the path of package names, so two packages could share a key. */
 		std::unordered_map<std::string, uint8*> ObjectsByPathName;
 
-		/* Copies of objects that were still loading (NeedLoad), and their size. Replaced in place once a capture finds them loaded. */
+		/*
+		* Copies of objects that were still loading (NeedLoad, NeedPostLoad), or with a pointer that could not be copied, and the
+		* size copied. Replaced in place once a capture finds their object loaded.
+		*/
 		std::unordered_map<uint8*, int32> IncompleteCopies;
+
+		/* Incomplete copies left out of Objects because their class could not be copied. Added once a capture replaces them. */
+		std::unordered_set<uint8*> DroppedCopies;
 
 		bool bIsActive = false;
 	};
@@ -232,6 +239,7 @@ namespace
 		{
 			const void* Original;
 			uint8* Copy;
+			int32 Size;
 			EClassCastFlags CastFlags;
 			bool bHeaderOnly;
 		};
@@ -246,15 +254,27 @@ namespace
 		std::unordered_map<const void*, uint8*> ObjectCopies;
 		std::unordered_map<const void*, uint8*> FieldCopies;
 
-		/* Copies whose pointers still point into game memory. */
+		/* Copies whose pointers still point into game memory. Each field is kept with the index of the pending object owning its chain. */
 		std::vector<FPendingObject> PendingObjects;
-		std::vector<uint8*> PendingFields;
+		std::vector<std::pair<uint8*, size_t>> PendingFields;
+
+		/* Index in PendingObjects of the object being fixed up, or of the object owning the field being fixed up. */
+		size_t CurrentObject = 0;
+
+		/* Set when the fixup in progress meets a pointer it could not copy. */
+		bool bHasUncopiedPointer = false;
 
 		/* New copies and the index the object has in the game's GObjects. */
 		std::vector<std::pair<int32, uint8*>> NewObjects;
 
+		/* Incomplete copies of earlier captures that this capture replaced in place. */
+		std::vector<uint8*> ReplacedCopies;
+
+		int32 NumLoadingObjects = 0;
+		int32 NumFreedObjects = 0;
+
 	public:
-		int32 Run()
+		void Run(Snapshot::FCaptureResult& Result)
 		{
 			for (int32 i = 0; i < ObjectArray::Num(); i++)
 			{
@@ -279,15 +299,21 @@ namespace
 
 			for (const auto& [OriginalIndex, Copy] : NewObjects)
 			{
-				/* Its class could not be copied: every IsA() on it would read a null class. */
+				/* Its class could not be copied: every IsA() on it would read a null class. Kept until a capture replaces it. */
 				if (!*reinterpret_cast<void**>(Copy + Off::UObject::Class))
+				{
+					State.DroppedCopies.insert(Copy);
 					continue;
+				}
 
 				AddToObjects(Copy, OriginalIndex, MaxObjectIndex);
 				NumAddedObjects++;
 			}
 
-			return NumAddedObjects;
+			Result.NumNewObjects = NumAddedObjects;
+			Result.NumLoadingObjects = NumLoadingObjects;
+			Result.NumFreedObjects = NumFreedObjects;
+			Result.NumCompletedObjects = static_cast<int32>(std::ranges::count_if(ReplacedCopies, [](uint8* Copy) { return !State.IncompleteCopies.contains(Copy); }));
 		}
 
 	private:
@@ -309,7 +335,9 @@ namespace
 			const EClassCastFlags CastFlags = Class.GetCastFlags();
 			const bool bHeaderOnly = !(CastFlags & EClassCastFlags::Field) && Object.HasAnyFlags(EObjectFlags::ClassDefaultObject);
 			const int32 Size = bHeaderOnly ? ObjectHeaderSize : Class.GetStructSize();
-			const bool bIsLoaded = !Object.HasAnyFlags(EObjectFlags::NeedLoad);
+
+			/* The engine clears NeedLoad before it reads the object from its package, and NeedPostLoad once the object is read. */
+			const bool bIsLoaded = !HasAnyObjectFlag(Object, EObjectFlags::NeedLoad, EObjectFlags::NeedPostLoad);
 
 			std::string PathName = Object.GetPathName();
 
@@ -334,19 +362,24 @@ namespace
 			if (!Copy)
 				return nullptr;
 
-			if (!bIsLoaded)
+			/* A header-only copy holds members set when the object is constructed: it is complete even while the object loads. */
+			if (!bIsLoaded && !bHeaderOnly)
+			{
 				State.IncompleteCopies.emplace(Copy, Size);
+				NumLoadingObjects++;
+			}
 
 			State.ObjectsByPathName.emplace(std::move(PathName), Copy);
-			PendingObjects.push_back({ Original, Copy, CastFlags, bHeaderOnly });
+			PendingObjects.push_back({ Original, Copy, Size, CastFlags, bHeaderOnly });
 			NewObjects.push_back({ Object.GetIndex(), Copy });
 
 			return Copy;
 		}
 
 		/*
-		* An object referenced while it was still loading was copied incomplete (e.g. without its properties). Once a capture finds
-		* it loaded, the copy is overwritten in place, so the pointers of other copies to it stay valid, and fixed up again.
+		* An object copied while it was still loading, or with a pointer that could not be copied, has an incomplete copy (e.g.
+		* without its properties). Once a capture finds it loaded, the copy is overwritten in place, so the pointers of other copies
+		* to it stay valid, and fixed up again.
 		*/
 		void ReplaceIncompleteCopy(const void* Original, uint8* Existing, int32 Size, EClassCastFlags CastFlags, bool bHeaderOnly)
 		{
@@ -355,10 +388,12 @@ namespace
 			if (It == State.IncompleteCopies.end() || It->second != Size)
 				return;
 
-			/* Only copies of earlier captures: a copy of this capture may still be waiting for its fixup. */
+			/* Only copies of earlier captures, in Objects or dropped: a copy of this capture may still be waiting for its fixup. */
 			const int32 Index = *reinterpret_cast<int32*>(Existing + Off::UObject::Index);
+			const bool bIsInObjects = Index >= 0 && Index < static_cast<int32>(State.Objects.size()) && State.Objects[Index] == Existing;
+			const auto Dropped = State.DroppedCopies.find(Existing);
 
-			if (Index < 0 || Index >= static_cast<int32>(State.Objects.size()) || State.Objects[Index] != Existing)
+			if (!bIsInObjects && Dropped == State.DroppedCopies.end())
 				return;
 
 			uint8* Copy = CopyToArena(Original, Size, Size);
@@ -367,10 +402,21 @@ namespace
 				return;
 
 			std::memcpy(Existing, Copy, Size);
-			*reinterpret_cast<int32*>(Existing + Off::UObject::Index) = Index;
+
+			if (bIsInObjects)
+			{
+				*reinterpret_cast<int32*>(Existing + Off::UObject::Index) = Index;
+			}
+			else
+			{
+				/* Added to Objects with the new copies of this capture, at the index the object has in the game. */
+				State.DroppedCopies.erase(Dropped);
+				NewObjects.push_back({ *reinterpret_cast<int32*>(Existing + Off::UObject::Index), Existing });
+			}
 
 			State.IncompleteCopies.erase(It);
-			PendingObjects.push_back({ Original, Existing, CastFlags, bHeaderOnly });
+			ReplacedCopies.push_back(Existing);
+			PendingObjects.push_back({ Original, Existing, Size, CastFlags, bHeaderOnly });
 		}
 
 		/* Resolves a pointer read from a copy: an object of this capture, or a new copy of an object it references. */
@@ -407,21 +453,34 @@ namespace
 			FieldCopies[Original] = Copy;
 
 			if (Copy)
-				PendingFields.push_back(Copy);
+				PendingFields.push_back({ Copy, CurrentObject });
 
 			return Copy;
+		}
+
+		/* Flags the fixup in progress when a pointer to 'Original' could not be copied. */
+		void NoteCopy(const void* Original, const void* Copy)
+		{
+			if (Original && !Copy)
+				bHasUncopiedPointer = true;
 		}
 
 		void RemapObject(uint8* Location)
 		{
 			void*& Pointer = *reinterpret_cast<void**>(Location);
-			Pointer = ResolveObject(Pointer);
+			const void* Original = Pointer;
+
+			Pointer = ResolveObject(Original);
+			NoteCopy(Original, Pointer);
 		}
 
 		void RemapField(uint8* Location)
 		{
 			void*& Pointer = *reinterpret_cast<void**>(Location);
-			Pointer = AddField(Pointer);
+			const void* Original = Pointer;
+
+			Pointer = AddField(Original);
+			NoteCopy(Original, Pointer);
 		}
 
 		void ProcessPending()
@@ -432,16 +491,34 @@ namespace
 			/* Fixups can add new copies to both lists. */
 			while (NextObject < PendingObjects.size() || NextField < PendingFields.size())
 			{
+				bHasUncopiedPointer = false;
+
 				if (NextObject < PendingObjects.size())
 				{
-					const FPendingObject Pending = PendingObjects[NextObject++];
+					CurrentObject = NextObject++;
+
+					const FPendingObject Pending = PendingObjects[CurrentObject];
 					FixupObject(Pending);
 				}
 				else
 				{
-					FixupField(PendingFields[NextField++]);
+					const auto [Field, OwnerObject] = PendingFields[NextField++];
+
+					CurrentObject = OwnerObject;
+					FixupField(Field);
 				}
+
+				/* A field is copied again with the object owning its chain, so that object is the one to replace. */
+				if (bHasUncopiedPointer)
+					MarkIncomplete(PendingObjects[CurrentObject]);
 			}
+		}
+
+		void MarkIncomplete(const FPendingObject& Pending)
+		{
+			/* Not counted twice when the object was still loading. */
+			if (State.IncompleteCopies.emplace(Pending.Copy, Pending.Size).second)
+				NumFreedObjects++;
 		}
 
 		void FixupObject(const FPendingObject& Pending)
@@ -521,14 +598,19 @@ namespace
 				const void* Pointer = reinterpret_cast<const void*>(Owner & ~PointerTag);
 				const uint8* Resolved = Tag ? ResolveObject(Pointer) : AddField(Pointer);
 
+				NoteCopy(Pointer, Resolved);
+
 				Owner = Resolved ? (reinterpret_cast<uintptr_t>(Resolved) | Tag) : 0;
 				return;
 			}
 
 			const bool bIsUObject = *reinterpret_cast<bool*>(OwnerLocation + sizeof(void*));
 			const void* Pointer = reinterpret_cast<const void*>(Owner);
+			const uint8* Resolved = bIsUObject ? ResolveObject(Pointer) : AddField(Pointer);
 
-			Owner = reinterpret_cast<uintptr_t>(bIsUObject ? ResolveObject(Pointer) : AddField(Pointer));
+			NoteCopy(Pointer, Resolved);
+
+			Owner = reinterpret_cast<uintptr_t>(Resolved);
 		}
 
 		/* Same members as the property wrappers (UEByteProperty, UEObjectProperty, ...). Every member is remapped at most once. */
@@ -602,7 +684,10 @@ namespace
 			Array.Data = CopyToArena(Array.Data, Size, Size);
 
 			if (!Array.Data)
+			{
 				Array.Num = 0;
+				bHasUncopiedPointer = true;
+			}
 
 			Array.Max = Array.Num;
 		}
@@ -628,6 +713,8 @@ namespace
 				return Tag;
 
 			const uint8* Copy = CopyToArena(Data, Size, Size);
+
+			NoteCopy(Data, Copy);
 
 			return Copy ? (reinterpret_cast<uintptr_t>(Copy) | Tag) : Tag;
 		}
@@ -671,7 +758,7 @@ Snapshot::FCaptureResult Snapshot::Capture()
 	if (!State.bIsActive)
 	{
 		FCapture Capture;
-		Result.NumNewObjects = Capture.Run();
+		Capture.Run(Result);
 	}
 
 	Result.NumObjects = State.NumObjects;
@@ -689,4 +776,9 @@ void Snapshot::Activate()
 bool Snapshot::HasCaptures()
 {
 	return State.NumObjects > 0;
+}
+
+int32 Snapshot::GetNumIncompleteObjects()
+{
+	return static_cast<int32>(State.IncompleteCopies.size());
 }
