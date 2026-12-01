@@ -1,6 +1,8 @@
 # Building
 
-DumperX is a Windows DLL. Build it in the **Release | x64** configuration unless you are debugging the dumper itself, or the game is a 32-bit executable (`Win32` platform).
+DumperX is a Windows DLL. Build it in the **Release | x64** configuration unless you are debugging the dumper itself.
+
+DumperX supports x64 games only. 32-bit (x86) compatibility was removed because it was too heavy to maintain and new games no longer use it. A 32-bit build stops with a compile-time error.
 
 ## Requirements
 

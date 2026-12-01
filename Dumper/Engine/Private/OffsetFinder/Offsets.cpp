@@ -19,21 +19,12 @@ void Off::InSDK::ProcessEvent::InitPE_Windows()
 
 	void** Vft = *(void***)ObjectArray::GetByIndex(0).GetAddress();
 
-#if defined(_WIN64)
 	/* Primary, and more reliable, check for ProcessEvent */
 	auto IsProcessEvent = [](const uint8_t* FuncAddress, [[maybe_unused]] int32_t Index) -> bool
 	{
 		return Platform::FindPatternInRange({ 0xF7, -0x1, Off::UFunction::FunctionFlags, 0x0, 0x0, 0x0, 0x0, 0x04, 0x0, 0x0 }, FuncAddress, 0x400)
 			&& Platform::FindPatternInRange({ 0xF7, -0x1, Off::UFunction::FunctionFlags, 0x0, 0x0, 0x0, 0x0, 0x0, 0x40, 0x0 }, FuncAddress, 0xF00);
 	};
-#elif defined(_WIN32)
-	/* Primary, and more reliable, check for ProcessEvent */
-	auto IsProcessEvent = [](const uint8_t* FuncAddress, [[maybe_unused]] int32_t Index) -> bool
-	{
-		return Platform::FindPatternInRange({ 0xF7, -0x1, Off::UFunction::FunctionFlags, 0x0, 0x4, 0x0, 0x0 }, FuncAddress, 0x400)
-			&& Platform::FindPatternInRange({ 0xF7, -0x1, Off::UFunction::FunctionFlags, 0x0, 0x0, 0x40, 0x0 }, FuncAddress, 0xF00);
-	};
-#endif
 
 	const void* ProcessEventAddr = nullptr;
 	int32_t ProcessEventIdx = 0;
@@ -205,9 +196,9 @@ void Off::InSDK::World::InitGWorld()
 /* FText */
 void Off::InSDK::Text::InitTextOffsets()
 {
-	if (!Off::InSDK::ProcessEvent::PEIndex)
+	if (Off::InSDK::ProcessEvent::PEIndex < 0)
 	{
-		Log::Error("'InitTextOffsets' was called before ProcessEvent was initialized!");
+		Log::Warning("ProcessEvent was not found, the FText offsets are not searched!");
 		return;
 	}
 

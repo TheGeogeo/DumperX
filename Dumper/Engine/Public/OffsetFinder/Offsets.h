@@ -38,7 +38,7 @@ namespace Off
 	{
 		namespace ProcessEvent
 		{
-			inline int32 PEIndex;
+			inline int32 PEIndex = -1; // -1: ProcessEvent was not found
 			inline int32 PEOffset;
 
 			void InitPE_Windows();
@@ -58,6 +58,7 @@ namespace Off
 			inline int32 ChunkSize;
 			inline int32 FUObjectItemSize;
 			inline int32 FUObjectItemInitialOffset;
+			inline int32 FUObjectItemSerialNumberOffset = -1; // -1: FUObjectItem::SerialNumber was not found
 		}
 
 		namespace Name

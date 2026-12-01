@@ -584,8 +584,8 @@ std::string CppGenerator::GenerateSingleFunction(const FunctionWrapper& Func, co
 	class UFunction* Func = InSDKUtils::FindFunctionChecked({}, GetStaticName({}, FnName));)",
 			bDispatchAsInterface ? "AsUObject()" : "this",
 			CppSettings::XORString
-			? std::format("{}(L\"{}\")", CppSettings::XORString, FixedOuterName)
-			: std::format("L\"{}\"", FixedOuterName));
+			? std::format("{}(L\"{}\")", CppSettings::XORString, FixedFunctionName)
+			: std::format("L\"{}\"", FixedFunctionName));
 	}
 	else if (bIsUnloadableFunction)
 	{
@@ -1883,11 +1883,6 @@ void CppGenerator::WriteFileHead(StreamType& File, PackageInfoHandle Package, EF
 
 	File << "\n";
 
-	if constexpr (Platform::Is32Bit())
-	{
-		File << "#pragma pack(push, 0x4)\n";
-	}
-
 	if (!Settings::Config::SDKNamespaceName.empty())
 	{
 		File << "SDK_NAMESPACE_START\n";
@@ -1924,10 +1919,6 @@ void CppGenerator::WriteFileEnd(StreamType& File, EFileType Type)
 			File << "\nSDK_PARAM_NAMESPACE_START\n";
 	}
 
-	if constexpr (Platform::Is32Bit())
-	{
-		File << "#pragma pack(pop)\n";
-	}
 }
 
 void CppGenerator::Generate()
@@ -2342,7 +2333,12 @@ void CppGenerator::InitPredefinedMembers()
 	SortMembers(UFunctionPredefs.Members);
 	SortMembers(PredefinedMembers[ObjectArray::FindClassFast("Field").GetIndex()].Members);
 	SortMembers(PredefinedMembers[ObjectArray::FindClassFast("Enum").GetIndex()].Members);
-	SortMembers(PredefinedMembers[ObjectArray::FindClassFast("Struct").GetIndex()].Members);
+	UEClass UStruct = ObjectArray::FindClassFast("Struct");
+
+	if (UStruct == nullptr)
+		UStruct = ObjectArray::FindClassFast("struct");
+
+	SortMembers(PredefinedMembers[UStruct.GetIndex()].Members);
 	SortMembers(PredefinedMembers[ObjectArray::FindClassFast("Class").GetIndex()].Members);
 
 	SortMembers(PropertyMembers);
@@ -2465,6 +2461,10 @@ void CppGenerator::InitPredefinedMembers()
 				.bIsStatic = false, .bIsZeroSizeMember = false, .bIsBitField = false, .BitIndex = 0xFF
 			},
 		};
+
+		/* A negative SuperClass offset is the "not verified" marker (Settings.cpp): leave the member, the last entry above, out of the SDK. */
+		if (Off::FFieldClass::SuperClass < 0)
+			FFieldClass.Properties.pop_back();
 
 
 		const int32 FFieldVariantSize = Settings::Internal::bUseMaskForFieldOwner ? 0x8 : 0x10;
@@ -2737,10 +2737,10 @@ R"({
 		/* non-static inline functions */
 		PredefinedFunction{
 			.CustomComment = "Unreal Function to process all UFunction-calls",
-			.ReturnType = "void", .NameWithParams = "ProcessEvent(class UFunction* Function, void* Parms)", .Body = std::format(
-R"({{
-	InSDKUtils::CallGameFunction(InSDKUtils::GetVirtualFunction<void({}*)(const UObject*, class UFunction*, void*)>(this, Offsets::ProcessEventIdx), this, Function, Parms);
-}})", Platform::Is32Bit() ? "__thiscall" : ""),
+			.ReturnType = "void", .NameWithParams = "ProcessEvent(class UFunction* Function, void* Parms)", .Body =
+R"({
+	InSDKUtils::CallGameFunction(InSDKUtils::GetVirtualFunction<void(*)(const UObject*, class UFunction*, void*)>(this, Offsets::ProcessEventIdx), this, Function, Parms);
+})",
 			.bIsStatic = false, .bIsConst = true, .bIsBodyInline = true
 		},
 	};
@@ -3904,7 +3904,7 @@ namespace Offsets
 	constexpr int32 GNames               = 0x{:08X};
 	constexpr int32 GWorld               = 0x{:08X};
 	constexpr int32 ProcessEvent         = 0x{:08X};
-	constexpr int32 ProcessEventIdx      = 0x{:08X};
+	constexpr int32 ProcessEventIdx      = {}
 	constexpr int32 FindFunctionChecked  = 0x{:08X};
 }}
 )", max(Off::InSDK::ObjArray::GObjects, 0x0),
@@ -3913,7 +3913,7 @@ namespace Offsets
 	max(Off::InSDK::NameArray::GNames, 0x0),
 	max(Off::InSDK::World::GWorld, 0x0),
 	max(Off::InSDK::ProcessEvent::PEOffset, 0x0),
-	Off::InSDK::ProcessEvent::PEIndex,
+	Off::InSDK::ProcessEvent::PEIndex >= 0 ? std::format("0x{:08X};", Off::InSDK::ProcessEvent::PEIndex) : std::string("-1; // ProcessEvent was not found by the dumper: set its vtable index here"),
 	max(Off::InSDK::Find::FindFunctionCheckedOffset, 0x0));
 
 
@@ -4268,6 +4268,20 @@ UFunction* GetStaticFunction(UClass* SearchClass, const char* OuterClassName, co
 		},
 	};
 
+	/* -1 when the dumper didn't find it: the SDK then keeps FUObjectItem, TUObjectArray and FWeakObjectPtr without it. */
+	const bool bHasItemSerialNumber = Off::InSDK::ObjArray::FUObjectItemSerialNumberOffset != -1;
+
+	if (bHasItemSerialNumber)
+	{
+		FUObjectItem.Properties.push_back(PredefinedMember {
+			.Comment = "NOT AUTO-GENERATED PROPERTY",
+			.Type = "int32", .Name = "SerialNumber", .Offset = Off::InSDK::ObjArray::FUObjectItemSerialNumberOffset, .Size = sizeof(int32), .ArrayDim = 0x1, .Alignment = alignof(int32),
+			.bIsStatic = false, .bIsZeroSizeMember = false, .bIsBitField = false, .BitIndex = 0xFF
+		});
+
+		SortMembers(FUObjectItem.Properties);
+	}
+
 	GenerateStruct(&FUObjectItem, BasicHpp, BasicCpp, BasicHpp, AssertionsFile);
 
 	constexpr const char* DefaultDecryption = R"([](void* ObjPtr) -> uint8*
@@ -4346,6 +4360,21 @@ R"({
 				.bIsStatic = false, .bIsConst = true, .bIsBodyInline = true
 			},
 		};
+
+		if (bHasItemSerialNumber)
+		{
+			TUObjectArray.Functions.push_back(PredefinedFunction {
+				.CustomComment = "",
+				.ReturnType = "inline FUObjectItem*", .NameWithParams = "GetItemByIndex(const int32 Index)", .Body =
+R"({
+	if (Index < 0 || Index >= NumElements)
+		return nullptr;
+
+	return &GetDecrytedObjPtr()[Index];
+})",
+				.bIsStatic = false, .bIsConst = true, .bIsBodyInline = true
+			});
+		}
 
 		SortMembers(TUObjectArray.Properties);
 		GenerateStruct(&TUObjectArray, BasicHpp, BasicCpp, BasicHpp, AssertionsFile);
@@ -4447,6 +4476,27 @@ R"({
 				.bIsStatic = false, .bIsConst = true, .bIsBodyInline = true
 			},
 		};
+
+		if (bHasItemSerialNumber)
+		{
+			TUObjectArray.Functions.push_back(PredefinedFunction {
+				.CustomComment = "",
+				.ReturnType = "inline FUObjectItem*", .NameWithParams = "GetItemByIndex(const int32 Index)", .Body =
+R"({
+	const int32 ChunkIndex = Index / ElementsPerChunk;
+	const int32 InChunkIdx = Index % ElementsPerChunk;
+
+	if (Index < 0 || ChunkIndex >= NumChunks || Index >= NumElements)
+		return nullptr;
+
+	FUObjectItem* ChunkPtr = GetDecrytedObjPtr()[ChunkIndex];
+	if (!ChunkPtr) return nullptr;
+
+	return &ChunkPtr[InChunkIdx];
+})",
+				.bIsStatic = false, .bIsConst = true, .bIsBodyInline = true
+			});
+		}
 
 		SortMembers(TUObjectArray.Properties);
 		GenerateStruct(&TUObjectArray, BasicHpp, BasicCpp, BasicHpp, AssertionsFile);
@@ -4843,7 +4893,8 @@ R"({
 				.CustomComment = "",
 				.ReturnType = "bool", .NameWithParams = "IsValidIndex(int32 Index, int32 ChunkIdx, int32 InChunkIdx)", .Body =
 R"({
-	return ChunkIdx <= CurrentBlock && !(ChunkIdx == CurrentBlock && InChunkIdx > CurrentByteCursor);
+	/* CurrentBlock is the index of the last block. CurrentByteCursor is in bytes, so convert the entry offset (counted in strides) before comparing. */
+	return ChunkIdx <= CurrentBlock && !(ChunkIdx == CurrentBlock && InChunkIdx * FNameEntryStride >= CurrentByteCursor);
 }
 )",
 				.bIsStatic = false, .bIsConst = true, .bIsBodyInline = true
@@ -4971,19 +5022,19 @@ R"({
 
 	SortMembers(FName.Properties);
 
-	std::string GetRawStringWithAppendString = std::format(
-		R"({{
+	std::string GetRawStringWithAppendString =
+		R"({
 	wchar_t buffer[1024];
     FString TempString(buffer, 0, 1024);
 
 	if (!AppendString)
 		InitInternal();
 
-	InSDKUtils::CallGameFunction(reinterpret_cast<void({}*)(const FName*, FString&)>(AppendString), this, TempString);
+	InSDKUtils::CallGameFunction(reinterpret_cast<void(*)(const FName*, FString&)>(AppendString), this, TempString);
 
 	return TempString.ToString();
-}}
-)", Platform::Is32Bit() ? "__thiscall" : "");
+}
+)";
 
 	constexpr const char* GetRawStringWithInlinedAppendString =
 		R"({
@@ -5355,9 +5406,13 @@ R"({
 
 	FWeakObjectPtr.Functions =
 	{
+		/* With the serial number, IsValid() is true exactly when Get() returns an object, as in the engine. Get() must then not call IsValid(). */
 		PredefinedFunction {
 			.CustomComment = "",
-			.ReturnType = "bool", .NameWithParams = "IsValid()", .Body =
+			.ReturnType = "bool", .NameWithParams = "IsValid()", .Body = bHasItemSerialNumber ?
+R"({
+	return Get() != nullptr;
+})" :
 R"({
 	return ObjectIndex > 0;
 })",
@@ -5365,7 +5420,18 @@ R"({
 		},
 		PredefinedFunction {
 			.CustomComment = "",
-			.ReturnType = "class UObject*", .NameWithParams = "Get()", .Body =
+			.ReturnType = "class UObject*", .NameWithParams = "Get()", .Body = bHasItemSerialNumber ?
+R"({
+	if (ObjectIndex <= 0 || ObjectSerialNumber == 0)
+		return nullptr;
+
+	const FUObjectItem* Item = UObject::GObjects->GetItemByIndex(ObjectIndex);
+
+	if (!Item || Item->SerialNumber != ObjectSerialNumber)
+		return nullptr;
+
+	return Item->Object;
+})" :
 R"({
 	if (!IsValid())
 		return nullptr;
@@ -5376,7 +5442,10 @@ R"({
 		},
 		PredefinedFunction {
 			.CustomComment = "",
-			.ReturnType = "class UObject*", .NameWithParams = "operator->()", .Body =
+			.ReturnType = "class UObject*", .NameWithParams = "operator->()", .Body = bHasItemSerialNumber ?
+R"({
+	return Get();
+})" :
 R"({
 	return UObject::GObjects->GetByIndex(ObjectIndex);
 })",
@@ -5402,6 +5471,9 @@ R"({
 			.CustomComment = "",
 			.ReturnType = "bool", .NameWithParams = "operator==(const class UObject* Other)", .Body =
 R"({
+	if (!Other)
+		return !Get();
+
 	return ObjectIndex == Other->Index;
 })",
 			.bIsStatic = false, .bIsConst = true, .bIsBodyInline = false
@@ -5410,6 +5482,9 @@ R"({
 			.CustomComment = "",
 			.ReturnType = "bool", .NameWithParams = "operator!=(const class UObject* Other)", .Body =
 R"({
+	if (!Other)
+		return Get() != nullptr;
+
 	return ObjectIndex != Other->Index;
 })",
 			.bIsStatic = false, .bIsConst = true, .bIsBodyInline = false
@@ -9523,7 +9598,7 @@ bool CppGenerator::ExecuteSDKCompilationTestScript()
 
 	if (!fs::exists(SDKTestScript))
 	{
-		std::cerr << "SDK test script not found: " << SDKTestScript << std::endl;
+		std::cerr << "SDK test script not found: " << std::quoted(PathText::ToUtf8(SDKTestScript.wstring())) << std::endl;
 		return false;
 	}
 
@@ -9535,7 +9610,7 @@ bool CppGenerator::ExecuteSDKCompilationTestScript()
 	std::wstring CommandLine = std::format(L"python \"{}\" --ClearOutput{}", SDKTestScript.wstring(),
 		bCreateScriptTemporarilyForExecution ? L" --SelfDelete" : L"");
 
-	std::cerr << "Running command: " << fs::path(CommandLine).string() << std::endl;
+	std::cerr << "Running command: " << PathText::ToUtf8(CommandLine) << std::endl;
 
 	STARTUPINFOW StartupInfo = {};
 	StartupInfo.cb = sizeof(StartupInfo);

@@ -15,9 +15,6 @@ namespace Architecture_x86_64
 	uintptr_t Resolve32BitRelativeCall(const uintptr_t Address);
 	uintptr_t Resolve32BitRelativeMove(const uintptr_t Address);
 	uintptr_t Resolve32BitRelativeLea(const uintptr_t Address);
-	uintptr_t Resolve32BitRelativePush(const uintptr_t Address);
-	uintptr_t Resolve32bitAbsoluteCall(const uintptr_t Address);
-	uintptr_t Resolve32bitAbsoluteMove(const uintptr_t Address);
 
 	bool IsFunctionRet(const uintptr_t Address);
 	uintptr_t ResolveJumpIfInstructionIsJump(const uintptr_t Address, const uintptr_t DefaultReturnValueOnFail = NULL);

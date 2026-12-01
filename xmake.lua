@@ -23,12 +23,12 @@ target("DumperX")
     )
 
     if is_mode("release") then
-        set_runtimes("MD")
+        set_runtimes("MT")
         set_targetdir("Bin/Release/")
         set_objectdir("Bin/Intermediates/Release/.objs")
         set_dependir("Bin/Intermediates/Release/.deps")
     else
-        set_runtimes("MDd")
+        set_runtimes("MTd")
         set_targetdir("Bin/Debug/")
         set_objectdir("Bin/Intermediates/Debug/.objs")
         set_dependir("Bin/Intermediates/Debug/.deps")

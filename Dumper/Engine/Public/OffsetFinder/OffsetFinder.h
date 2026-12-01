@@ -10,7 +10,7 @@
 namespace OffsetFinder
 {
 	constexpr int32 OffsetNotFound = -1;
-	constexpr int32 OffsetFinderMinValue = Platform::Is32Bit() ? 0x18 : 0x28;
+	constexpr int32 OffsetFinderMinValue = 0x28;
 	constexpr int32 OffsetFinderMaxValue = 0x1A0;
 
 	template<int Alignement = 4, typename T>

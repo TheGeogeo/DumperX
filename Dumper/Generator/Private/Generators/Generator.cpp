@@ -42,8 +42,8 @@ void Generator::InitEngineCore()
 	/* Multiversus [Unsupported, weird GObjects-struct] */
 	//InitObjectArrayDecryption([](void* ObjPtr) -> uint8* { return reinterpret_cast<uint8*>(uint64(ObjPtr) ^ 0x1B5DEAFD6B4068C); });
 
-	//ObjectArray::Init(/*GObjectsOffset*/, /*Layout = Default*/); // FFixedUObjectArray (UEVersion < UE4.21)
-	//ObjectArray::Init(/*GObjectsOffset*/, /*ElementsPerChunk*/, /*Layout = Default*/); // FChunkedFixedUObjectArray (UEVersion >= UE4.21)
+	//ObjectArray::Init(/*GObjectsOffset*/, /*Layout = Default*/); // FFixedUObjectArray (UEVersion < UE4.20)
+	//ObjectArray::Init(/*GObjectsOffset*/, /*ElementsPerChunk*/, /*Layout = Default*/); // FChunkedFixedUObjectArray (UEVersion >= UE4.20)
 	ObjectArray::Init();
 
 	Log::Section("Names");
@@ -56,6 +56,7 @@ void Generator::InitEngineCore()
 	Log::Section("Offsets");
 	Off::Init();
 	PropertySizes::Init();
+	ObjectArray::InitializeFUObjectItemSerialNumber(); // Must be at this position, relies on offsets initialized in Off::Init()
 
 	Log::Section("ProcessEvent");
 	//Off::InSDK::ProcessEvent::InitPE(/*PEIndex*/);
@@ -98,6 +99,12 @@ void FetchGameNameAndVersion()
 	if (!Settings::Generator::GameName.empty() && !Settings::Generator::GameVersion.empty())
 		return;
 
+	if (Off::InSDK::ProcessEvent::PEIndex < 0)
+	{
+		Log::Warning("ProcessEvent was not found, GameName and GameVersion are not read from KismetSystemLibrary!");
+		return;
+	}
+
 	UEClass Kismet = ObjectArray::FindClassFast("KismetSystemLibrary");
 
 	if (Settings::Generator::GameVersion.empty() && Kismet)
@@ -128,10 +135,10 @@ bool Generator::SetupDumperFolder()
 		std::string FolderName = (Settings::Generator::GameVersion + '-' + Settings::Generator::GameName);
 		FileNameHelper::MakeValidFileName(FolderName);
 
-		DumperFolder = fs::path(Settings::Generator::SDKGenerationPath) / FolderName;
-		if (fs::exists(DumperFolder))
+		const fs::path Folder = fs::path(Settings::Generator::SDKGenerationPath) / PathText::ToWide(FolderName);
+		if (fs::exists(Folder))
 		{
-			fs::path OldFolder = DumperFolder;
+			fs::path OldFolder = Folder;
 
 			if (Settings::Generator::bCreateUniqueBackups)
 			{
@@ -143,13 +150,30 @@ bool Generator::SetupDumperFolder()
 				OldFolder += "_OLD";
 			}
 
-			Log::Info("Folder already exists. Backing up to: {}", OldFolder.generic_string());
+			Log::Info("Folder already exists. Backing up to: {}", PathText::ToUtf8(OldFolder.generic_wstring()));
 
-			fs::remove_all(OldFolder);
-			fs::rename(DumperFolder, OldFolder);
+			/* The folder is renamed before the previous backup is deleted, and renamed back if the backup cannot be completed. */
+			fs::path NewBackup = OldFolder;
+			NewBackup += ".tmp";
+
+			fs::remove_all(NewBackup); // Left by an interrupted run
+			fs::rename(Folder, NewBackup); // Fails, changing nothing, while a file in the folder is open
+
+			try
+			{
+				fs::remove_all(OldFolder);
+				fs::rename(NewBackup, OldFolder);
+			}
+			catch (const std::filesystem::filesystem_error&)
+			{
+				fs::rename(NewBackup, Folder); // If this fails too, its error is the one logged, and it names the folder that holds the previous output
+
+				throw;
+			}
 		}
 
-		fs::create_directories(DumperFolder);
+		fs::create_directories(Folder);
+		DumperFolder = Folder;
 	}
 	catch (const std::filesystem::filesystem_error& fe)
 	{
@@ -179,7 +203,7 @@ bool Generator::SetupFolders(std::string& FolderName, fs::path& OutFolder, std::
 				
 		if (fs::exists(OutFolder))
 		{
-			fs::path Old = OutFolder.generic_string() + "_OLD";
+			fs::path Old = OutFolder.generic_wstring() + L"_OLD";
 
 			fs::remove_all(Old);
 

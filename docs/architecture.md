@@ -24,7 +24,7 @@ flowchart LR
 Dumper/
 ├── main.cpp            Entry point: startup, mode selection, generation, unload
 ├── Settings.h/.cpp     Compile-time settings, DumperX.ini loading, detected engine settings
-├── Platform/           OS and CPU specific code (Windows, x86/x64)
+├── Platform/           OS and CPU specific code (Windows, x64 only)
 ├── Engine/             Reading the engine
 │   ├── OffsetFinder/   Finding member offsets and engine functions
 │   └── Unreal/         Wrappers over engine types, GObjects, names, snapshots

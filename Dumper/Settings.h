@@ -27,7 +27,7 @@ namespace Settings
 		inline bool bShouldAutoUnload = false;
 
 		/* 'LogFilePath': the output is also written to this file. Empty = console only. */
-		inline std::string LogFilePath = "";
+		inline std::wstring LogFilePath = L"";
 
 		/* Multi-capture: capture the game's types at several game states (CaptureKey), then generate one SDK from all captures (GenerateKey). */
 		enum class EMultiCaptureMode : int
@@ -62,7 +62,7 @@ namespace Settings
 		inline std::string GameName = "";
 		inline std::string GameVersion = "";
 
-		inline std::string SDKGenerationPath = "C:/DumperX";
+		inline std::wstring SDKGenerationPath = L"C:/DumperX";
 
 		/* Whether to use a timestamp suffix for backup folders instead of "_OLD", allowing unlimited backups */
 		inline bool bCreateUniqueBackups = false;

@@ -112,11 +112,7 @@ namespace
 
 	inline _TEB* _NtCurrentTeb()
 	{
-#if defined(_WIN64)
 		return reinterpret_cast<struct _TEB*>(__readgsqword(((LONG)__builtin_offsetof(NT_TIB, Self))));
-#elif defined(_WIN32)
-		return reinterpret_cast<struct _TEB*>(__readfsdword(((LONG)__builtin_offsetof(NT_TIB, Self))));
-#endif // _WIN32
 	}
 
 	inline PEB* GetPEB()
@@ -519,11 +515,8 @@ bool PlatformWindows::IsBadReadPtr(const uintptr_t Address)
 }
 bool PlatformWindows::IsBadReadPtr(const void* Address)
 {
-	if constexpr (!Is32Bit())
-	{
-		if (!Architecture_x86_64::IsValid64BitVirtualAddress(Address))
-			return true;
-	}
+	if (!Architecture_x86_64::IsValid64BitVirtualAddress(Address))
+		return true;
 
 	MEMORY_BASIC_INFORMATION Mbi;
 
@@ -797,7 +790,6 @@ inline void* PlatformWindows::FindStringInRange(const CharType* RefStr, const ui
 
 	for (int32_t i = 0; i < Range; i++)
 	{
-#if defined(_WIN64)
 		// opcode: lea
 		if ((SearchStart[i] == uint8_t(0x4C) || SearchStart[i] == uint8_t(0x48)) && SearchStart[i + 1] == uint8_t(0x8D))
 		{
@@ -824,24 +816,6 @@ inline void* PlatformWindows::FindStringInRange(const CharType* RefStr, const ui
 					return { SearchStart + i };
 			}
 		}
-#elif defined(_WIN32)
-		// opcode: push
-		if ((SearchStart[i] == uint8_t(0x68)))
-		{
-			const uintptr_t StrPtr = Architecture_x86_64::Resolve32BitRelativePush(reinterpret_cast<uintptr_t>(SearchStart + i));
-
-			if (!IsAddressInProcessRange(StrPtr))
-				continue;
-
-			if (IsBadReadPtr(StrPtr))
-				continue;
-
-			if (StrnCmpHelper(RefStr, reinterpret_cast<const CharType*>(StrPtr), RefStrLen))
-			{
-				return { SearchStart + i };
-			}
-		}
-#endif
 	}
 
 	return nullptr;

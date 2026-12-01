@@ -68,42 +68,6 @@ uintptr_t Architecture_x86_64::Resolve32BitRelativeLea(const uintptr_t Address)
 	return ((Address + 7) + *reinterpret_cast<int32_t*>(Address + 3));
 }
 
-uintptr_t Architecture_x86_64::Resolve32BitRelativePush(const uintptr_t Address)
-{
-	/*
-	* 68 A0 F8 A6 02		push offset aForwardshading
-	*
-	* 68 <-- Information on the instruction [push, immediate, 32-bit address]
-	* A0 F8 A6 02 <-- 4-byte immediate value representing the address being pushed (little-endian)
-	* The address being pushed is the 4-byte value at Address + 1.
-	*/
-	return *reinterpret_cast<int32_t*>(Address + 1);
-}
-
-// 32-bit only
-uintptr_t Architecture_x86_64::Resolve32bitAbsoluteCall(const uintptr_t Address)
-{
-	/*
-	* FF 15 14 93 63 02    call    ds:EnterCriticalSection
-	* FF 15 <-- Information on the instruction [call, absolute, 32-bit address]
-	* 14 93 63 02 <-- 4-byte absolute address (little-endian)
-	*/
-	return *reinterpret_cast<int32_t*>(Address + 2);
-}
-
-// 32-bit only
-uintptr_t Architecture_x86_64::Resolve32bitAbsoluteMove(const uintptr_t Address)
-{
-	/*
-	* 8B 3D A8 C5 1B 03    mov     edi, dword_31BC5A8
-	*
-	* 8B 3D <-- Information on the instruction [mov, absolute, 32-bit address to register]
-	* A8 C5 1B 03 <-- 4-byte absolute address of the memory operand (little-endian)
-	*/
-	return *reinterpret_cast<int32_t*>(Address + 2);
-}
-
-
 bool Architecture_x86_64::IsFunctionRet(const uintptr_t Address)
 {
 	const uint8_t* AsBytePtr = reinterpret_cast<const uint8_t*>(Address);

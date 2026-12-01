@@ -10,6 +10,9 @@ if(CMAKE_GENERATOR MATCHES "Ninja")
     message(STATUS "Using Ninja generator - platform specification disabled")
 endif()
 
+# Link the C++ runtime statically (/MT, /MTd) so the DLL does not use the msvcp140.dll of the host process
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 project(DumperX LANGUAGES CXX C)
 
 include(${CMAKE_SOURCE_DIR}/cmake/common.cmake)

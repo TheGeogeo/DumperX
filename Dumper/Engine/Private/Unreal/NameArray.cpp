@@ -202,6 +202,11 @@ bool NameArray::InitializeNamePool(uint8_t* NamePool)
 
 	bool bWasMaxChunkIndexFound = false;
 
+	/* FNameEntryAllocator::ReserveBlocks allocates blocks past CurrentBlock (UE4.25-4.27 IoStore games reserve them for the global name batch), so the count of block pointers can exceed CurrentBlock + 1. */
+	int32 NumReservedBlocksCandidates = 0x0;
+	int32 ReservedBlocksCandidateOffset = 0x0;
+	int32 ReservedBlocksCandidateChunksStart = 0x0;
+
 	for (int i = 0x0; i < 0x20; i += 4)
 	{
 		const int32 PossibleMaxChunkIdx = *reinterpret_cast<int32*>(NamePool + i);
@@ -248,6 +253,23 @@ bool NameArray::InitializeNamePool(uint8_t* NamePool)
 			bWasMaxChunkIndexFound = true;
 			break;
 		}
+
+		/* Blocks up to CurrentBlock are all allocated, reserved ones can follow. This candidate found at least 3 block pointers, so its scan has just set ChunksStart. */
+		if (PossibleMaxChunkIdx < (NotNullptrCount - 1))
+		{
+			NumReservedBlocksCandidates++;
+			ReservedBlocksCandidateOffset = i;
+			ReservedBlocksCandidateChunksStart = Off::NameArray::ChunksStart;
+		}
+	}
+
+	/* No field equals the index of the last allocated block. The real CurrentBlock is then below it, so a single such field is CurrentBlock; several make the layout ambiguous. */
+	if (!bWasMaxChunkIndexFound && NumReservedBlocksCandidates == 1)
+	{
+		Off::NameArray::MaxChunkIndex = ReservedBlocksCandidateOffset;
+		Off::NameArray::ByteCursor = ReservedBlocksCandidateOffset + 4;
+		Off::NameArray::ChunksStart = ReservedBlocksCandidateChunksStart;
+		bWasMaxChunkIndexFound = true;
 	}
 
 	if (!bWasMaxChunkIndexFound)
@@ -288,9 +310,10 @@ bool NameArray::InitializeNamePool(uint8_t* NamePool)
 		const int32 ChunkIdx = ComparisonIndex >> NamePoolBlockOffsetBits;
 		const int32 InChunkOffset = (ComparisonIndex & ((1 << NamePoolBlockOffsetBits) - 1)) * NameEntryStride;
 
-		const bool bIsBeyondLastChunk = ChunkIdx == NameArray::GetNumChunks() && InChunkOffset > NameArray::GetByteCursor();
+		/* GetNumChunks() is the index of the last block (FNameEntryAllocator::CurrentBlock), not a count. The byte cursor is in bytes, like InChunkOffset. */
+		const bool bIsBeyondLastChunk = ChunkIdx == NameArray::GetNumChunks() && InChunkOffset >= NameArray::GetByteCursor();
 
-		if (ChunkIdx < 0 || ChunkIdx >= GetNumChunks() || bIsBeyondLastChunk)
+		if (ChunkIdx < 0 || ChunkIdx > GetNumChunks() || bIsBeyondLastChunk)
 			return nullptr;
 
 		uint8_t* ChunkPtr = reinterpret_cast<uint8_t*>(NamesArray) + 0x10;
@@ -333,11 +356,7 @@ inline std::pair<uintptr_t, bool> FindFNameGetNamesOrGNames_Windows(const uintpt
 		if (BytePropertyStringAddress[-i] != 0xFF)
 			continue;
 
-#if defined(_WIN64)
 		const uintptr_t CallTarget = Architecture_x86_64::Resolve32BitSectionRelativeCall(reinterpret_cast<uintptr_t>(BytePropertyStringAddress - i));
-#elif defined(_WIN32)
-		uintptr_t CallTarget = Architecture_x86_64::Resolve32bitAbsoluteCall(reinterpret_cast<uintptr_t>(BytePropertyStringAddress - i));
-#endif
 
 		if (CallTarget != EnterCriticalSectionAddress)
 			continue;
@@ -348,12 +367,7 @@ inline std::pair<uintptr_t, bool> FindFNameGetNamesOrGNames_Windows(const uintpt
 		if (*reinterpret_cast<const uint8*>(InstructionAfterCall) == 0xE8)
 			return { Architecture_x86_64::Resolve32BitRelativeCall(InstructionAfterCall), false };
 
-		// Looks like on 32bit like literally everything is absolute???? fuck you
-#if defined(_WIN64)
 		return { Architecture_x86_64::Resolve32BitRelativeMove(InstructionAfterCall), true };
-#elif defined(_WIN32)
-		return { Architecture_x86_64::Resolve32bitAbsoluteMove(InstructionAfterCall), true };
-#endif
 	}
 
 	/* Continue and search for another reference to "ByteProperty", safe because we're checking if another string-ref was found*/
@@ -388,8 +402,6 @@ bool NameArray::TryFindNameArray_Windows()
 		return true;
 	}
 
-	// TODO: Fix below for 32-bit ue shit 
-
 	/* Call GetNames to retreive the pointer to the allocation of the name-table, used for later comparison */
 	void* Names = reinterpret_cast<GetNameType>(Address)();
 
@@ -421,8 +433,6 @@ bool NameArray::TryFindNameArray_Windows()
 bool NameArray::TryFindNamePool_Windows()
 {
 #ifdef PLATFORM_WINDOWS
-
-	// TODO: Fix this below for 32-bit ue games ig?
 
 	/* Number of bytes we want to search for an indirect call to InitializeSRWLock */
 	constexpr int32 InitSRWLockSearchRange = 0x50;

@@ -20,11 +20,31 @@ namespace
 		const DWORD Length = GetModuleFileNameW(nullptr, ExePath.data(), static_cast<DWORD>(ExePath.size()));
 
 		if (Length == 0 || Length >= ExePath.size())
-			return std::filesystem::current_path();
+		{
+			std::error_code Error;
+			return std::filesystem::current_path(Error);
+		}
 
 		ExePath.resize(Length);
 
 		return std::filesystem::path(ExePath).parent_path();
+	}
+
+	/*
+	* Narrow copy of a wide string. Unlike std::filesystem::path::string(), it doesn't throw for characters outside the code page:
+	* CP_ACP replaces them, so paths are logged in CP_UTF8, which can hold any of them.
+	*/
+	std::string ToNarrow(std::wstring_view Text, UINT CodePage)
+	{
+		if (Text.empty())
+			return {};
+
+		const int Size = WideCharToMultiByte(CodePage, 0, Text.data(), static_cast<int>(Text.size()), nullptr, 0, nullptr, nullptr);
+
+		std::string Result(Size, '\0');
+		WideCharToMultiByte(CodePage, 0, Text.data(), static_cast<int>(Text.size()), Result.data(), Size, nullptr, nullptr);
+
+		return Result;
 	}
 }
 
@@ -179,43 +199,48 @@ void Settings::Config::Load()
 	const fs::path GameDirectory = GetGameDirectory();
 
 	// Try local DumperX.ini
-	const std::string LocalPath = (GameDirectory / "DumperX.ini").string();
-	const char* ConfigPath = nullptr;
+	/* Wide paths and the W profile functions: the game folder may have characters outside the ANSI code page. */
+	const fs::path LocalPath = GameDirectory / "DumperX.ini";
+	const fs::path GlobalPath = GlobalConfigPath;
+	const wchar_t* ConfigPath = nullptr;
 
-	if (fs::exists(LocalPath)) 
+	/* The error_code overloads: a folder that can't be read is treated as having no DumperX.ini. */
+	std::error_code ExistsError;
+
+	if (fs::exists(LocalPath, ExistsError)) 
 	{
 		ConfigPath = LocalPath.c_str();
 	}
-	else if (fs::exists(GlobalConfigPath)) // Try global path
+	else if (fs::exists(GlobalPath, ExistsError)) // Try global path
 	{
-		ConfigPath = GlobalConfigPath;
+		ConfigPath = GlobalPath.c_str();
 	}
 
 	// If no config found, use defaults
 	if (!ConfigPath) 
 	{
-		Log::Info("No DumperX.ini found at '{}' or '{}', using the default settings.", LocalPath, GlobalConfigPath);
+		Log::Info("No DumperX.ini found at '{}' or '{}', using the default settings.", ToNarrow(LocalPath.native(), CP_UTF8), GlobalConfigPath);
 		return;
 	}
 
-	Log::Info("Config file: {}", ConfigPath);
+	Log::Info("Config file: {}", ToNarrow(ConfigPath, CP_UTF8));
 
-	char SDKNamespace[256] = {};
-	GetPrivateProfileStringA("Settings", "SDKNamespaceName", "SDK", SDKNamespace, sizeof(SDKNamespace), ConfigPath);
+	wchar_t SDKNamespace[256] = {};
+	GetPrivateProfileStringW(L"Settings", L"SDKNamespaceName", L"SDK", SDKNamespace, static_cast<DWORD>(std::size(SDKNamespace)), ConfigPath);
 
-	SDKNamespaceName = SDKNamespace;
+	SDKNamespaceName = ToNarrow(SDKNamespace, CP_ACP);
 
-	if (strcmp(SDKNamespace, "SDK") != 0)
+	if (wcscmp(SDKNamespace, L"SDK") != 0)
 	{
 		Log::Info("Using custom namespace: {}", SDKNamespaceName);
 	}
 
 	// Check for output path override
-	char SDKPath[256] = {};
-	GetPrivateProfileStringA("Settings", "SDKGenerationPath", "C:/DumperX", SDKPath, sizeof(SDKPath), ConfigPath);
+	wchar_t SDKPath[256] = {};
+	GetPrivateProfileStringW(L"Settings", L"SDKGenerationPath", L"C:/DumperX", SDKPath, static_cast<DWORD>(std::size(SDKPath)), ConfigPath);
 
 	// Path issues are generally resolved during generation but its better to catch during config load
-	if (strcmp(SDKPath, "C:/DumperX") != 0)
+	if (wcscmp(SDKPath, L"C:/DumperX") != 0)
 	{
 		try
 		{
@@ -237,19 +262,19 @@ void Settings::Config::Load()
 			if (!ec) 
 			{
 				// Report the absolute path to the user
-				Log::Info("SDK Generation Path: {}", SDKCanonicalPath.string());
+				Log::Info("SDK Generation Path: {}", ToNarrow(SDKCanonicalPath.native(), CP_UTF8));
 				// Only actually set the SDKGenerationPath if it is valid
-				Settings::Generator::SDKGenerationPath = SDKCanonicalPath.string();
+				Settings::Generator::SDKGenerationPath = SDKCanonicalPath.native();
 			}
 		}
 		catch (const std::filesystem::filesystem_error& fe)
 		{
 			Log::Error("Invalid SDK Generation Path:\n{}", fe.what());
-			Log::Warning("Falling back to default path: {}", Settings::Generator::SDKGenerationPath);
+			Log::Warning("Falling back to default path: {}", ToNarrow(Settings::Generator::SDKGenerationPath, CP_UTF8));
 		}
 	}
 	
-	SleepTimeout = max(GetPrivateProfileIntA("Settings", "SleepTimeout", 0, ConfigPath), 0);
+	SleepTimeout = max(GetPrivateProfileIntW(L"Settings", L"SleepTimeout", 0, ConfigPath), 0);
 
 	if (SleepTimeout > 0) 
 	{
@@ -263,7 +288,7 @@ void Settings::Config::Load()
 	}
 
 	// DumpKey takes VK Scancodes as integers
-	DumpKey = GetPrivateProfileIntA ( "Settings", "DumpKey", 0, ConfigPath);
+	DumpKey = GetPrivateProfileIntW ( L"Settings", L"DumpKey", 0, ConfigPath);
 
 	if (DumpKey != 0) 
 	{
@@ -276,37 +301,37 @@ void Settings::Config::Load()
 		}
 	}
 
-	const int MultiCaptureValue = GetPrivateProfileIntA("Settings", "MultiCapture", static_cast<int>(MultiCaptureMode), ConfigPath);
+	const int MultiCaptureValue = GetPrivateProfileIntW(L"Settings", L"MultiCapture", static_cast<int>(MultiCaptureMode), ConfigPath);
 
 	if (MultiCaptureValue >= static_cast<int>(EMultiCaptureMode::Off) && MultiCaptureValue <= static_cast<int>(EMultiCaptureMode::Ask))
 		MultiCaptureMode = static_cast<EMultiCaptureMode>(MultiCaptureValue);
 
 	/* Virtual key codes are 1 to 0xFE, keep the default for any other value. */
-	auto ReadKey = [ConfigPath](const char* KeyName, int DefaultKey) -> int
+	auto ReadKey = [ConfigPath](const wchar_t* KeyName, int DefaultKey) -> int
 	{
-		const int Key = GetPrivateProfileIntA("Settings", KeyName, DefaultKey, ConfigPath);
+		const int Key = GetPrivateProfileIntW(L"Settings", KeyName, DefaultKey, ConfigPath);
 		return (Key >= 0x01 && Key <= 0xFE) ? Key : DefaultKey;
 	};
 
-	CaptureKey = ReadKey("CaptureKey", CaptureKey);
-	GenerateKey = ReadKey("GenerateKey", GenerateKey);
+	CaptureKey = ReadKey(L"CaptureKey", CaptureKey);
+	GenerateKey = ReadKey(L"GenerateKey", GenerateKey);
 
-	bShouldAutoUnload = GetPrivateProfileIntA("Settings", "ShouldAutoUnload", bShouldAutoUnload, ConfigPath) != 0;
-	Settings::Debug::bExecuteSDKTestScript = GetPrivateProfileIntA("Settings", "ExecuteSDKTestScript", Settings::Debug::bExecuteSDKTestScript, ConfigPath) != 0;
+	bShouldAutoUnload = GetPrivateProfileIntW(L"Settings", L"ShouldAutoUnload", bShouldAutoUnload, ConfigPath) != 0;
+	Settings::Debug::bExecuteSDKTestScript = GetPrivateProfileIntW(L"Settings", L"ExecuteSDKTestScript", Settings::Debug::bExecuteSDKTestScript, ConfigPath) != 0;
 
-	char LogPath[256] = {};
-	GetPrivateProfileStringA("Settings", "LogFilePath", "", LogPath, sizeof(LogPath), ConfigPath);
+	wchar_t LogPath[256] = {};
+	GetPrivateProfileStringW(L"Settings", L"LogFilePath", L"", LogPath, static_cast<DWORD>(std::size(LogPath)), ConfigPath);
 
 	/* Opened by Log::OpenFile(), which also reports a failure. */
-	if (LogPath[0] != '\0')
+	if (LogPath[0] != L'\0')
 	{
 		fs::path UserLogPath = LogPath;
 
 		if (UserLogPath.is_relative())
 			UserLogPath = GameDirectory / UserLogPath;
 
-		LogFilePath = UserLogPath.string();
-		Log::Info("Log File Path: {}", LogFilePath);
+		LogFilePath = UserLogPath.native();
+		Log::Info("Log File Path: {}", ToNarrow(LogFilePath, CP_UTF8));
 	}
 }
 

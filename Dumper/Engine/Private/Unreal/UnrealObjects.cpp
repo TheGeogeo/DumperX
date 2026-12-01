@@ -242,7 +242,7 @@ UEFField UEFField::GetNext() const
 
 std::vector<std::pair<std::string, std::string>> UEFField::GetMetaData() const
 {
-	using ValueType = std::conditional_t<sizeof(void*) == 0x8, int64, int32>;
+	using ValueType = int64;
 
 	struct alignas(0x4) Name04Byte { uint8 Pad[0x04]; };
 	struct alignas(0x4) Name08Byte { uint8 Pad[0x08]; };
@@ -576,13 +576,13 @@ bool UEObject::operator!=(const UEObject& Other) const
 
 void UEObject::ProcessEvent(UEFunction Func, void* Params)
 {
+	/* ProcessEvent was not found: VFT[-1] is no function. Callers check the index and warn. */
+	if (Off::InSDK::ProcessEvent::PEIndex < 0)
+		return;
+
 	void** VFT = *reinterpret_cast<void***>(GetAddress());
 
-#if defined(_WIN64)
 	void(*Prd)(void*, void*, void*) = decltype(Prd)(VFT[Off::InSDK::ProcessEvent::PEIndex]);
-#elif defined(_WIN32)
-	void(__thiscall* Prd)(void*, void*, void*) = decltype(Prd)(VFT[Off::InSDK::ProcessEvent::PEIndex]);
-#endif
 
 	Prd(Object, Func.GetAddress(), Params);
 }
@@ -599,7 +599,7 @@ bool UEField::IsNextValid() const
 
 std::vector<std::pair<FName, int64>> UEEnum::GetNameValuePairs() const
 {
-	using ValueType = std::conditional_t<sizeof(void*) == 0x8, int64, int32>;
+	using ValueType = int64;
 
 	struct alignas(0x4) Name04Byte { uint8 Pad[0x04]; };
 	struct alignas(0x4) Name08Byte { uint8 Pad[0x08]; };
@@ -623,18 +623,22 @@ std::vector<std::pair<FName, int64>> UEEnum::GetNameValuePairs() const
 		const bool bIsNamesPtrTagged = (TaggedNamesPtr & PointeFlagHasTag) != 0;
 		const uint8* NamesPtr = reinterpret_cast<uint8*>(TaggedNamesPtr & PointerMaskNoTag);
 
-		if (!bIsNamesPtrTagged)
-		{
-			/* StaticNamesUTF8 is not supported yet. See: https://github.com/EpicGames/UnrealEngine/blob/ue5-main/Engine/Source/Runtime/CoreUObject/Public/UObject/Class.h#L3408*/
-			Log::Error("UEEnum::GetNameValuePairs(): UEnum::Names pointer is tagged! This is not supported yet!");
-			Sleep(100'000);
-			exit(1);
-		}
-
 		const int64* Values = reinterpret_cast<int64*>(*reinterpret_cast<uintptr_t*>(Object + EnumNamesOffset + 0x8) & PointerMaskNoTag);
 		const int32 NumValues = *reinterpret_cast<int32*>(Object + EnumNamesOffset + 0x10);
 
-		for (uint32_t i = 0; i < NumValues; i++)
+		/* UEnum::FNameData starts with a null names pointer and no values, and Empty() sets it back to that: an enum without names. */
+		/* The engine allocates the names before the values (AllocateNames, then AllocateValues), so the values pointer can still be null while the enum is being initialised. */
+		if (!NamesPtr || !Values || NumValues <= 0)
+			return Ret;
+
+		if (!bIsNamesPtrTagged)
+		{
+			/* StaticNamesUTF8 is not supported yet. See: https://github.com/EpicGames/UnrealEngine/blob/ue5-main/Engine/Source/Runtime/CoreUObject/Public/UObject/Class.h#L3408*/
+			Log::Error("UEEnum::GetNameValuePairs(): UEnum::Names pointer is not tagged (static UTF-8 names)! This is not supported yet!");
+			return Ret;
+		}
+
+		for (int32 i = 0; i < NumValues; i++)
 		{
 			Ret.push_back({ FName(NamesPtr + (i * FNameSize)), Values[i] });
 		}
@@ -719,7 +723,12 @@ std::vector<std::pair<FName, int64>> UEEnum::GetNameValuePairs() const
 
 std::string UEEnum::GetSingleName(int32 Index) const
 {
-	return GetNameValuePairs()[Index].first.ToString();
+	const auto Pairs = GetNameValuePairs();
+
+	if (Index < 0 || static_cast<size_t>(Index) >= Pairs.size())
+		return std::string();
+
+	return Pairs[Index].first.ToString();
 }
 
 std::string UEEnum::GetEnumPrefixedName() const
@@ -1067,7 +1076,7 @@ int32 UEProperty::GetAlignment() const
 	}
 	else if (TypeFlags & EClassCastFlags::UInt64Property)
 	{
-		return sizeof(void*); // 0x4 on 32bit or 0x8 on 64bit
+		return sizeof(void*); // 0x8
 	}
 	else if (TypeFlags & EClassCastFlags::Int8Property)
 	{
@@ -1083,7 +1092,7 @@ int32 UEProperty::GetAlignment() const
 	}
 	else if (TypeFlags & EClassCastFlags::Int64Property)
 	{
-		return sizeof(void*); // 0x4 on 32bit or 0x8 on 64bit
+		return sizeof(void*); // 0x8
 	}
 	else if (TypeFlags & EClassCastFlags::FloatProperty)
 	{
@@ -1091,7 +1100,7 @@ int32 UEProperty::GetAlignment() const
 	}
 	else if (TypeFlags & EClassCastFlags::DoubleProperty)
 	{
-		return sizeof(void*); // 0x4 on 32bit or 0x8 on 64bit
+		return sizeof(void*); // 0x8
 	}
 	else if (TypeFlags & EClassCastFlags::ClassProperty)
 	{

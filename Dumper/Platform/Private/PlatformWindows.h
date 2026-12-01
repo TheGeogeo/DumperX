@@ -21,9 +21,6 @@ Interface:
 		- uintptr_t Resolve32BitRelativeCall(uintptr_t Address)
 		- uintptr_t Resolve32BitRelativeMove(uintptr_t Address)
 		- uintptr_t Resolve32BitRelativeLea(uintptr_t Address)
-		- uintptr_t Resolve32BitRelativePush(uintptr_t Address)
-		- uintptr_t Resolve32bitAbsoluteCall(uintptr_t Address)
-		- uintptr_t Resolve32bitAbsoluteMove(uintptr_t Address)
 		-
 		-
 	WindowsPE:
@@ -111,15 +108,6 @@ private:
 
 namespace PlatformWindows
 {
-	consteval bool Is32Bit()
-	{
-#if defined(_WIN64)
-		return false;
-#elif defined(_WIN32)
-		return true;
-#endif
-	}
-
 	uintptr_t GetModuleBase(const char* const ModuleName = Settings::General::DefaultModuleName);
 	uintptr_t GetOffset(const uintptr_t Address, const char* const ModuleName = Settings::General::DefaultModuleName);
 	uintptr_t GetOffset(const void* Address, const char* const ModuleName = Settings::General::DefaultModuleName);

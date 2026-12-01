@@ -44,6 +44,9 @@ int32_t OffsetFinder::FindUObjectFlagsOffset()
 
 			if (NumObjectsWithFlagAtOffset > MinNumFlagValuesRequiredAtOffset)
 				return Offset;
+
+			/* Rejected: continue the search after this offset, otherwise FindOffset returns the same candidate again. */
+			Offset += static_cast<int>(sizeof(int32));
 		}
 	}
 
@@ -206,7 +209,7 @@ int32_t OffsetFinder::FindUObjectNameOffset()
 {
 	auto IsPotentiallyValidOffset = [](int32 Offset) -> bool
 	{
-		// Make sure 0x4 aligned Offsets are neither the start, nor the middle of a pointer-member. Irrelevant for 32-bit, because the 2nd check will be 0x2 aligned then.
+		// Make sure 0x4 aligned Offsets are neither the start, nor the middle of a pointer-member.
 		return Offset != Off::UObject::Class && Offset != (Off::UObject::Class + (sizeof(void*) / 2))
 			&& Offset != Off::UObject::Outer && Offset != (Off::UObject::Outer + (sizeof(void*) / 2))
 			&& Offset != Off::UObject::Flags
@@ -486,7 +489,7 @@ int32_t OffsetFinder::NewFindFFieldNameOffset()
 {
 	auto IsPotentiallyValidOffset = [](int32 Offset) -> bool
 	{
-		// Make sure 0x4 aligned Offsets are neither the start, nor the middle of a pointer-member. Irrelevant for 32-bit, because the 2nd check will be 0x2 aligned then.
+		// Make sure 0x4 aligned Offsets are neither the start, nor the middle of a pointer-member.
 		return Offset != Off::FField::Class && Offset != (Off::FField::Class + (sizeof(void*) / 2))
 			&& Offset != Off::FField::Next && Offset != (Off::FField::Next + (sizeof(void*) / 2))
 			&& Offset != Off::FField::Vft && Offset != (Off::FField::Vft + (sizeof(void*) / 2));
@@ -504,7 +507,7 @@ int32_t OffsetFinder::FindFFieldEditorOnlyMetaDataOffset()
 
 	auto IsPotentiallyValidOffset = [](int32 Offset) -> bool
 		{
-			// Make sure 0x4 aligned Offsets are neither the start, nor the middle of a pointer-member. Irrelevant for 32-bit, because the 2nd check will be 0x2 aligned then.
+			// Make sure 0x4 aligned Offsets are neither the start, nor the middle of a pointer-member.
 			return Offset != Off::FField::Class && Offset != (Off::FField::Class + (sizeof(void*) / 2))
 				&& Offset != Off::FField::Next && Offset != (Off::FField::Next + (sizeof(void*) / 2))
 				&& Offset != Off::FField::Vft && Offset != (Off::FField::Vft + (sizeof(void*) / 2))
@@ -612,7 +615,7 @@ void InializeUEnumSettings(const void* EnumObj, const uint32_t UEnumNumValuesOff
 		}
 	}
 
-	using ValueType = std::conditional_t<sizeof(void*) == 0x8, int64, int32>;
+	using ValueType = int64;
 	struct Name08Byte { uint8 Pad[0x08]; };
 	struct Name16Byte { uint8 Pad[0x10]; };
 
@@ -810,22 +813,15 @@ int32_t OffsetFinder::FindMinAlignmentOffset()
 
 	Infos.push_back({ ObjectArray::FindObjectFast("Transform").GetAddress(), 0x10 });
 
-	if constexpr (Platform::Is32Bit())
-	{
-		Infos.push_back({ ObjectArray::FindObjectFast("InterpCurveLinearColor").GetAddress(), 0x04 });
-	}
-	else
-	{
-		Infos.push_back({ ObjectArray::FindObjectFast("PlayerController").GetAddress(), 0x8 });
-	}
+	Infos.push_back({ ObjectArray::FindObjectFast("PlayerController").GetAddress(), 0x8 });
 
 	return FindOffset(Infos);
 }
 
 int32_t OffsetFinder::FindStructBaseChainOffset()
 {
-	/* FStructBaseChain was added in UE5.3, which doesn't support 32-bit anymore and always uses FProperty. */
-	if (Platform::Is32Bit() || !Settings::Internal::bUseFProperty)
+	/* FStructBaseChain was added in UE5.3, which always uses FProperty. */
+	if (!Settings::Internal::bUseFProperty)
 		return OffsetNotFound;
 
 	// UStruct inherits from FStructBaseChain, so the members of base chain should come right after UField

@@ -71,7 +71,6 @@ void FName::Init_Windows(bool bForceGNames)
 {
 #ifdef PLATFORM_WINDOWS
 
-#if defined(_WIN64)
 	constexpr std::array<const char*, 6> PossibleSigs = 
 	{ 
 		"48 8D ? ? 48 8D ? ? E8",
@@ -81,12 +80,6 @@ void FName::Init_Windows(bool bForceGNames)
 		"48 8D ? ? 48 8B ? E8",
 		"48 8D ? ? ? 48 8B ? E8",
 	};
-#elif defined(_WIN32)
-	constexpr std::array<const char*, 1> PossibleSigs = 
-	{
-		"8D 44 24 ? 8D 4C 24 ? 50 E8",
-	};
-#endif
 
 	const void* StringRef = Platform::FindByStringInAllSections("ForwardShadingQuality_", 0x0, 0x0, Settings::General::bSearchOnlyExecutableSectionsForStrings);
 	
@@ -178,6 +171,12 @@ void FName::Init_Windows(bool bForceGNames)
 			/* Initialize GNames offset without committing to use GNames during the dumping process or in the SDK */
 			NameArray::SetGNamesWithoutCommitting();
 			FName::InitFallback();
+
+			if (!AppendString)
+			{
+				Log::Error("Could not find FName::ToString, no name function is available!");
+				return;
+			}
 		}
 	}
 
@@ -255,19 +254,12 @@ void* FName::TryFindApendStringBackupStringRef_Windows()
 
 #ifdef PLATFORM_WINDOWS
 
-#if defined(_WIN64)
 	constexpr std::array<const char*, 3> PossibleSigs =
 	{
 		"48 8B ? 48 8B ? ? E8",
 		"48 8B ? ? 48 89 ? ? E8",
 		"48 8B ? 48 89 ? ? ? E8"
 	};
-#elif defined(_WIN32)
-	constexpr std::array<const char*, 0> PossibleSigs =
-	{
-		// Todo I guess.
-	};
-#endif
 
 	const void* StringRef = Platform::FindByStringInAllSections(L" Bone: ", 0x0, 0x0, Settings::General::bSearchOnlyExecutableSectionsForStrings);
 
@@ -305,9 +297,9 @@ void FName::InitFallback()
 	};
 
 	int i = 0;
-	while (!AppendString && i < PossibleSigs.size())
+	while (Conv_NameToStringAddress && !AppendString && i < PossibleSigs.size())
 	{
-		AppendString = static_cast<decltype(AppendString)>(Platform::FindPatternInRange(PossibleSigs[i], Conv_NameToStringAddress, 0x90, -1 /* auto */));
+		AppendString = static_cast<decltype(AppendString)>(Platform::FindPatternInRange(PossibleSigs[i], Conv_NameToStringAddress, 0x90, true, -1 /* auto */));
 
 		i++;
 	}

@@ -12,6 +12,52 @@
 #include "Platform.h"
 
 
+/*
+* Text conversions for paths that never throw. Building a std::filesystem::path from a std::string, and path::string(),
+* go through the active code page and throw std::system_error for a character it doesn't have.
+*/
+namespace PathText
+{
+	/* Narrow text read the way the logger reads it: UTF-8 (FString::ToString(), e.g. the game name), else the active code page. */
+	inline std::wstring ToWide(std::string_view Text)
+	{
+		if (Text.empty())
+			return {};
+
+		UINT CodePage = CP_UTF8;
+		DWORD Flags = MB_ERR_INVALID_CHARS;
+
+		int Size = MultiByteToWideChar(CodePage, Flags, Text.data(), static_cast<int>(Text.size()), nullptr, 0);
+
+		if (Size == 0)
+		{
+			CodePage = CP_ACP;
+			Flags = 0;
+			Size = MultiByteToWideChar(CodePage, Flags, Text.data(), static_cast<int>(Text.size()), nullptr, 0);
+		}
+
+		std::wstring Result(Size, L'\0');
+		MultiByteToWideChar(CodePage, Flags, Text.data(), static_cast<int>(Text.size()), Result.data(), Size);
+
+		return Result;
+	}
+
+	/* UTF-8 copy of a path, for the logger and std::cerr, which read UTF-8. A character that cannot be encoded is replaced. */
+	inline std::string ToUtf8(std::wstring_view Text)
+	{
+		if (Text.empty())
+			return {};
+
+		const int Size = WideCharToMultiByte(CP_UTF8, 0, Text.data(), static_cast<int>(Text.size()), nullptr, 0, nullptr, nullptr);
+
+		std::string Result(Size, '\0');
+		WideCharToMultiByte(CP_UTF8, 0, Text.data(), static_cast<int>(Text.size()), Result.data(), Size, nullptr, nullptr);
+
+		return Result;
+	}
+}
+
+
 inline std::pair<uintptr_t, uintptr_t> GetImageBaseAndSize(const char* const ModuleName = Settings::General::DefaultModuleName)
 {
 	const uintptr_t ImageBase = Platform::GetModuleBase(ModuleName);

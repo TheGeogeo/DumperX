@@ -14,8 +14,8 @@ Symptom: `GObjects couldn't be found, please overwrite the offset in Generator.c
 
 ```cpp
 // Replaces: ObjectArray::Init();
-ObjectArray::Init(/*GObjectsOffset*/ 0x8A1C2B0, /*ElementsPerChunk*/ 0x10000); // UE4.21 and later (chunked array)
-ObjectArray::Init(/*GObjectsOffset*/ 0x8A1C2B0);                              // UE4.11 to UE4.20 (fixed array)
+ObjectArray::Init(/*GObjectsOffset*/ 0x8A1C2B0, /*ElementsPerChunk*/ 0x10000); // UE4.20 and later (chunked array)
+ObjectArray::Init(/*GObjectsOffset*/ 0x8A1C2B0);                              // UE4.11 to UE4.19 (fixed array)
 ```
 
 If the game encrypts the object pointers of GObjects, register a decryption function before `ObjectArray::Init`. Only use types that exist in the SDK, such as `uint8` and `uint64`:
@@ -24,10 +24,10 @@ If the game encrypts the object pointers of GObjects, register a decryption func
 InitObjectArrayDecryption([](void* ObjPtr) -> uint8* { return reinterpret_cast<uint8*>(uint64(ObjPtr) ^ 0x8375); });
 ```
 
-If the offset is right but the array has a non-standard layout, add the layout to the lists at the top of [`ObjectArray.cpp`](../Dumper/Engine/Private/Unreal/ObjectArray.cpp): `FFixedUObjectArrayLayouts` up to UE4.20, `FChunkedFixedUObjectArrayLayouts` from UE4.21.
+If the offset is right but the array has a non-standard layout, add the layout to the lists at the top of [`ObjectArray.cpp`](../Dumper/Engine/Private/Unreal/ObjectArray.cpp): `FFixedUObjectArrayLayouts` up to UE4.19, `FChunkedFixedUObjectArrayLayouts` from UE4.20.
 
 ```cpp
-FChunkedFixedUObjectArrayLayout // Default UE4.21 and later
+FChunkedFixedUObjectArrayLayout // Default UE4.20 and later
 {
     .ObjectsOffset = 0x00,
     .MaxElementsOffset = 0x10,

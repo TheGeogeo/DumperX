@@ -584,6 +584,8 @@ uint32 IDAMappingGenerator::GeneratePredefinedTypes(std::stringstream& StructDat
 	}
 
 	// FUObjectItem: { UObject* Object; ... padding to FUObjectItemSize } runtime offsets
+	// SerialNumber is left out on purpose. It can be added here as an int32 member at
+	// Off::InSDK::ObjArray::FUObjectItemSerialNumberOffset, which the dumper finds at run time (-1 when it is not found).
 	{
 		PredefinedStruct& T = AddPredef("FUObjectItem", Off::InSDK::ObjArray::FUObjectItemSize, PtrSize);
 		T.Properties = {
@@ -1075,7 +1077,7 @@ void IDAMappingGenerator::Generate()
 
 	FileNameHelper::MakeValidFileName(MappingsFileName);
 
-	StreamType IDAMappingsFile(MainFolder / MappingsFileName, std::ios::binary);
+	StreamType IDAMappingsFile(MainFolder / PathText::ToWide(MappingsFileName), std::ios::binary);
 
 	// Header
 	WriteToStream(IDAMappingsFile, Header);

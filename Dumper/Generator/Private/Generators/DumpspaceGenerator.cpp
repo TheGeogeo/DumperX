@@ -470,7 +470,8 @@ void DumpspaceGenerator::GeneratedStaticOffsets()
 	DSGen::addOffset("OFFSET_GNAMES", Off::InSDK::NameArray::GNames);
 	DSGen::addOffset("OFFSET_GWORLD", Off::InSDK::World::GWorld);
 	DSGen::addOffset("OFFSET_PROCESSEVENT", Off::InSDK::ProcessEvent::PEOffset);
-	DSGen::addOffset("INDEX_PROCESSEVENT", Off::InSDK::ProcessEvent::PEIndex);
+	if (Off::InSDK::ProcessEvent::PEIndex >= 0) // Not found: left out, the unsigned offset type cannot show -1
+		DSGen::addOffset("INDEX_PROCESSEVENT", Off::InSDK::ProcessEvent::PEIndex);
 }
 
 void DumpspaceGenerator::Generate()

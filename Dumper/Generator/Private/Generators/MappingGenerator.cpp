@@ -424,24 +424,42 @@ void MappingGenerator::GenerateFileHeader(StreamType& InUsmap, const std::string
 
 	constexpr auto CompressionMethod = Settings::MappingGenerator::CompressionMethod;
 
-	/* Write 'CompressionMethod' to the compression byte */
-	WriteToStream(InUsmap, static_cast<uint8>(CompressionMethod));
-
+	/* Compress first: the method byte, the sizes and the payload must describe what was really produced. Anything that is not compressed is written as None. */
+	EUsmapCompressionMethod WrittenMethod = EUsmapCompressionMethod::None;
 	size_t CompressedSize = UncompressedSize;
 	void* CompressedBuffer = nullptr;
+	const char* Payload = DataView.data();
 
 	switch (CompressionMethod)
 	{
 	case EUsmapCompressionMethod::ZStandard:
-		CompressedSize = ZSTD_compressBound(UncompressedSize);
-		CompressedBuffer = malloc(CompressedSize);
-		CompressedSize = ZSTD_compress(CompressedBuffer, CompressedSize, DataView.data(), UncompressedSize, ZSTD_maxCLevel());
-		break;
-	default:
-		CompressedBuffer = malloc(CompressedSize);
-		memcpy(CompressedBuffer, DataView.data(), CompressedSize);
+	{
+		const size_t BufferSize = ZSTD_compressBound(UncompressedSize);
+		CompressedBuffer = malloc(BufferSize);
+
+		if (CompressedBuffer)
+		{
+			const size_t Result = ZSTD_compress(CompressedBuffer, BufferSize, DataView.data(), UncompressedSize, ZSTD_maxCLevel());
+
+			if (!ZSTD_isError(Result))
+			{
+				WrittenMethod = EUsmapCompressionMethod::ZStandard;
+				CompressedSize = Result;
+				Payload = static_cast<const char*>(CompressedBuffer);
+			}
+		}
+
+		if (WrittenMethod != EUsmapCompressionMethod::ZStandard)
+			Log::Error("MappingGeneration: ZStandard compression failed, the .usmap payload is written uncompressed");
+
 		break;
 	}
+	default:
+		break;
+	}
+
+	/* Write 'CompressionMethod' to the compression byte */
+	WriteToStream(InUsmap, static_cast<uint8>(WrittenMethod));
 
 	if constexpr (Settings::Debug::bShouldPrintMappingDebugData)
 	{
@@ -456,7 +474,7 @@ void MappingGenerator::GenerateFileHeader(StreamType& InUsmap, const std::string
 	WriteToStream(InUsmap, UncompressedSize);
 
 	/* Header is done, now write the payload to the file */
-	InUsmap.write(static_cast<const char*>(CompressedBuffer), static_cast<uint32>(CompressedSize));
+	InUsmap.write(Payload, static_cast<uint32>(CompressedSize));
 
 	free(CompressedBuffer);
 }
@@ -472,7 +490,7 @@ void MappingGenerator::Generate()
 	FileNameHelper::MakeValidFileName(MappingsFileName);
 
 	/* Open the stream as binary data, else ofstream will add \r after numbers that can be interpreted as \n. */
-	std::ofstream UsmapFile(MainFolder / MappingsFileName, std::ios::binary);
+	std::ofstream UsmapFile(MainFolder / PathText::ToWide(MappingsFileName), std::ios::binary);
 
 	/* Generate the payload of the file, containing all of the names, enums and structs. */
 	std::stringstream FileData = GenerateFileData();

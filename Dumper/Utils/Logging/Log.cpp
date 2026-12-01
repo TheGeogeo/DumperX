@@ -384,7 +384,7 @@ void Log::Init()
 	EmitRule();
 }
 
-void Log::OpenFile(const std::string& Path)
+void Log::OpenFile(const std::wstring& Path)
 {
 	std::scoped_lock Lock(State.Mutex);
 

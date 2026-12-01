@@ -27,7 +27,7 @@ namespace Log
 	void Init();
 
 	/* Writes the kept lines, and every later line, to the file at 'Path'. An empty path only stops keeping lines. */
-	void OpenFile(const std::string& Path);
+	void OpenFile(const std::wstring& Path);
 
 	/* Restores std::cerr, closes the log file and frees the console. Must be called before the DLL unloads. */
 	void Shutdown();

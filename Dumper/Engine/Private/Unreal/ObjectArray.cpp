@@ -2,6 +2,12 @@
 #include <fstream>
 #include <format>
 #include <filesystem>
+#include <array>
+#include <cstring>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+#include <excpt.h>
 
 #include "Unreal/ObjectArray.h"
 #include "OffsetFinder/Offsets.h"
@@ -15,17 +21,17 @@ namespace fs = std::filesystem;
 
 constexpr inline std::array FFixedUObjectArrayLayouts =
 {
-	FFixedUObjectArrayLayout // Default UE4.11 - UE4.20
+	FFixedUObjectArrayLayout // Default UE4.11 - UE4.19
 	{
 		.ObjectsOffset = 0x0,								// 0x00
-		.MaxObjectsOffset = sizeof(void*),					// 0x08 (64bit) OR 0x04 (32bit)
-		.NumObjectsOffset = sizeof(void*) + sizeof(int)		// 0x0C (64bit) OR 0x08 (32bit)
+		.MaxObjectsOffset = sizeof(void*),					// 0x08
+		.NumObjectsOffset = sizeof(void*) + sizeof(int)		// 0x0C
 	}
 };
 
 constexpr inline std::array FChunkedFixedUObjectArrayLayouts =
 {
-	FChunkedFixedUObjectArrayLayout // Default UE4.21 - UE5.7
+	FChunkedFixedUObjectArrayLayout // Default UE4.20 - UE5.7
 	{
 		.ObjectsOffset = 0x00,
 		.MaxElementsOffset = 0x10,
@@ -200,6 +206,210 @@ void ObjectArray::InitializeFUObjectItem(uint8_t* FirstItemPtr)
 	Log::Info("Off::InSDK::ObjArray::FUObjectItemSize: 0x{:X}", Off::InSDK::ObjArray::FUObjectItemSize);
 }
 
+namespace
+{
+	/* The game can free an object while it is read, so these reads are protected (same as the copies in Snapshot.cpp). */
+	bool TryRead(void* Destination, const void* Source, size_t Size)
+	{
+		__try
+		{
+			std::memcpy(Destination, Source, Size);
+			return true;
+		}
+		__except (EXCEPTION_EXECUTE_HANDLER)
+		{
+			return false;
+		}
+	}
+
+	/*
+	* Offsets of the FWeakObjectPtr values in a struct, its supers and its struct members: weak object properties, and soft and lazy
+	* object properties, which start with the FWeakObjectPtr of the object they resolved to (TPersistentObjectPtr::WeakPtr).
+	* Worked out once per struct.
+	*/
+	class FWeakObjectPtrOffsets
+	{
+	private:
+		/* Deeper than any real chain of supers and struct members, stops a corrupted one. */
+		static constexpr int32 MaxDepth = 0x20;
+		static constexpr size_t MaxOffsets = 0x40;
+
+	private:
+		std::unordered_map<const void*, std::vector<int32>> OffsetsByStruct;
+
+	public:
+		const std::vector<int32>& Get(const UEStruct Struct, int32 Depth = 0)
+		{
+			if (const auto It = OffsetsByStruct.find(Struct.GetAddress()); It != OffsetsByStruct.end())
+				return It->second;
+
+			std::vector<int32> Offsets;
+
+			/* The class pointer of an object (depth 0) is checked once, the structs it leads to are reflection data. */
+			if (Depth < MaxDepth && (Depth > 0 || !Platform::IsBadReadPtr(Struct.GetAddress())))
+			{
+				if (const UEStruct Super = Struct.GetSuper())
+					Offsets = Get(Super, Depth + 1);
+
+				for (const UEProperty Property : Struct.GetProperties())
+				{
+					const EClassCastFlags CastFlags = Property.GetCastFlags();
+					const int32 Offset = Property.GetOffset();
+
+					if ((CastFlags & EClassCastFlags::WeakObjectProperty) || (CastFlags & EClassCastFlags::SoftObjectProperty) || (CastFlags & EClassCastFlags::LazyObjectProperty))
+					{
+						Offsets.push_back(Offset);
+					}
+					else if (CastFlags & EClassCastFlags::StructProperty)
+					{
+						if (const UEStruct Inner = Property.Cast<UEStructProperty>().GetUnderlayingStruct())
+						{
+							for (const int32 InnerOffset : Get(Inner, Depth + 1))
+								Offsets.push_back(Offset + InnerOffset);
+						}
+					}
+				}
+			}
+
+			if (Offsets.size() > MaxOffsets)
+				Offsets.resize(MaxOffsets);
+
+			return OffsetsByStruct.emplace(Struct.GetAddress(), std::move(Offsets)).first->second;
+		}
+	};
+}
+
+void ObjectArray::InitializeFUObjectItemSerialNumber()
+{
+	/* FUObjectArray::START_SERIAL_NUMBER (UObjectArray.h, UE4.13 to UE5.9): serial numbers the engine gives are above it, 0 means none was given. */
+	constexpr int32 StartSerialNumber = 1000;
+
+	constexpr int32 MaxItemSize = 0x40;
+	constexpr int32 Int32Size = sizeof(int32);
+	constexpr int32 PointerSize = sizeof(void*);
+
+	/* Distinct weak pointers that must agree on the offset, and the number after which the search stops. */
+	constexpr int32 MinAgreeingSamples = 0x8;
+	constexpr int32 MaxMatchingSamples = 0x40;
+
+	struct FWeakObjectPtr
+	{
+		int32 ObjectIndex;
+		int32 ObjectSerialNumber;
+	};
+
+	const int32 ItemSize = static_cast<int32>(SizeOfFUObjectItem);
+	const int32 ObjectOffset = static_cast<int32>(FUObjectItemInitialOffset);
+	const int32 NumObjects = Num();
+
+	/* Address of the item at 'Index' (0 <= Index < Num()), as in the SDK: decrypted array, then the chunk for a chunked one. */
+	auto GetItem = [](int32 Index) -> const uint8*
+	{
+		uint8* Objects = DecryptPtr(*reinterpret_cast<uint8**>(GObjects + Off::FUObjectArray::GetObjectsOffset()));
+
+		if (!Off::FUObjectArray::bIsChunked)
+			return Objects + (Index * SizeOfFUObjectItem);
+
+		const uint8* Chunk = reinterpret_cast<uint8**>(Objects)[Index / NumElementsPerChunk];
+
+		return Chunk ? Chunk + ((Index % NumElementsPerChunk) * SizeOfFUObjectItem) : nullptr;
+	};
+
+	/* Number of samples whose serial number is the int32 at each offset of the item. */
+	std::array<int32, MaxItemSize / Int32Size> NumMatchesPerOffset = {};
+	int32 NumMatchingSamples = 0;
+
+	FWeakObjectPtrOffsets WeakObjectPtrOffsets;
+	std::unordered_set<uint64> TestedSamples;
+
+	const bool bCanReadItems = (ObjectOffset + PointerSize) <= ItemSize && ItemSize <= MaxItemSize && (!Off::FUObjectArray::bIsChunked || NumElementsPerChunk > 0);
+
+	for (int32 i = 0; bCanReadItems && i < NumObjects && NumMatchingSamples < MaxMatchingSamples; i++)
+	{
+		const uint8* Object = static_cast<const uint8*>(GetByIndex(i).GetAddress());
+		void* Class = nullptr;
+
+		if (!Object || !TryRead(&Class, Object + Off::UObject::Class, sizeof(Class)) || !Class)
+			continue;
+
+		const std::vector<int32>& Offsets = WeakObjectPtrOffsets.Get(UEStruct(Class));
+
+		if (Offsets.empty())
+			continue;
+
+		const int32 ObjectSize = UEStruct(Class).GetStructSize();
+
+		for (const int32 Offset : Offsets)
+		{
+			FWeakObjectPtr WeakPtr;
+
+			if (Offset < 0 || Offset > (ObjectSize - static_cast<int32>(sizeof(WeakPtr))) || !TryRead(&WeakPtr, Object + Offset, sizeof(WeakPtr)))
+				continue;
+
+			/* Null or unresolved pointers have no serial number. */
+			if (WeakPtr.ObjectSerialNumber <= StartSerialNumber || WeakPtr.ObjectIndex < 0 || WeakPtr.ObjectIndex >= NumObjects)
+				continue;
+
+			/* Many pointers point to the same object: each pair is one sample. */
+			if (!TestedSamples.insert((static_cast<uint64>(WeakPtr.ObjectIndex) << 32) | static_cast<uint32>(WeakPtr.ObjectSerialNumber)).second)
+				continue;
+
+			const uint8* Item = GetItem(WeakPtr.ObjectIndex);
+			alignas(void*) uint8 ItemCopy[MaxItemSize];
+
+			/* A free slot has no serial number. */
+			if (!Item || !TryRead(ItemCopy, Item, ItemSize) || !*reinterpret_cast<void**>(ItemCopy + ObjectOffset))
+				continue;
+
+			bool bMatches = false;
+
+			/* Every int32 of the item but the object pointer. A pointer to a freed object whose slot was reused matches nothing. */
+			for (int32 ItemOffset = 0; (ItemOffset + Int32Size) <= ItemSize; ItemOffset += Int32Size)
+			{
+				if (ItemOffset >= ObjectOffset && ItemOffset < (ObjectOffset + PointerSize))
+					continue;
+
+				if (*reinterpret_cast<const int32*>(ItemCopy + ItemOffset) == WeakPtr.ObjectSerialNumber)
+				{
+					NumMatchesPerOffset[ItemOffset / Int32Size]++;
+					bMatches = true;
+				}
+			}
+
+			if (bMatches)
+				NumMatchingSamples++;
+		}
+	}
+
+	int32 BestOffset = -1;
+	int32 NumBestMatches = 0;
+	int32 NumSecondMatches = 0;
+
+	for (int32 i = 0; i < static_cast<int32>(NumMatchesPerOffset.size()); i++)
+	{
+		if (NumMatchesPerOffset[i] > NumBestMatches)
+		{
+			NumSecondMatches = NumBestMatches;
+			NumBestMatches = NumMatchesPerOffset[i];
+			BestOffset = i * Int32Size;
+		}
+		else if (NumMatchesPerOffset[i] > NumSecondMatches)
+		{
+			NumSecondMatches = NumMatchesPerOffset[i];
+		}
+	}
+
+	/* Several distinct pointers agree and no other offset comes close: a wrong offset would be worse than none. */
+	if (NumBestMatches >= MinAgreeingSamples && (NumSecondMatches * 8) <= NumBestMatches)
+	{
+		Off::InSDK::ObjArray::FUObjectItemSerialNumberOffset = BestOffset;
+		Log::Info("Off::InSDK::ObjArray::FUObjectItemSerialNumberOffset: 0x{:X}", Off::InSDK::ObjArray::FUObjectItemSerialNumberOffset);
+		return;
+	}
+
+	Log::Warning("FUObjectItem::SerialNumber wasn't found, FWeakObjectPtr::Get() in the SDK doesn't compare serial numbers!");
+}
+
 void ObjectArray::InitDecryption(uint8_t* (*DecryptionFunction)(void* ObjPtr), const char* DecryptionLambdaAsStr)
 {
 	DecryptPtr = DecryptionFunction;
@@ -361,16 +571,17 @@ void ObjectArray::Init(int32 GObjectsOffset, const FFixedUObjectArrayLayout& Obj
 		if (Index < 0 || Index >= Num())
 			return nullptr;
 
-		uint8_t* ItemPtr = *reinterpret_cast<uint8_t**>(ObjectsArray) + (Index * FUObjectItemSize);
+		uint8_t* ChunkPtr = DecryptPtr(*reinterpret_cast<uint8_t**>(ObjectsArray));
 
-		return *reinterpret_cast<void**>(ItemPtr + FUObjectItemOffset);
+		return *reinterpret_cast<void**>(ChunkPtr + FUObjectItemOffset + (Index * FUObjectItemSize));
 	};
 
-	uint8_t* ChunksPtr = DecryptPtr(*reinterpret_cast<uint8_t**>(GObjects + Off::FUObjectArray::GetObjectsOffset()));
+	/* The first item, not the first object: the item layout is detected from it. */
+	uint8_t* FirstItem = DecryptPtr(*reinterpret_cast<uint8_t**>(GObjects + Off::FUObjectArray::GetObjectsOffset()));
 
 	Log::Success("Overwrote FFixedUObjectArray GObjects to offset 0x{:X}", Off::InSDK::ObjArray::GObjects);
 
-	ObjectArray::InitializeFUObjectItem(*reinterpret_cast<uint8_t**>(ChunksPtr));
+	ObjectArray::InitializeFUObjectItem(FirstItem);
 }
 
 void ObjectArray::Init(int32 GObjectsOffset, int32 ElementsPerChunk, const FChunkedFixedUObjectArrayLayout& ObjectArrayLayout, const char* const ModuleName)
@@ -392,8 +603,10 @@ void ObjectArray::Init(int32 GObjectsOffset, int32 ElementsPerChunk, const FChun
 		const int32 ChunkIndex = Index / PerChunk;
 		const int32 InChunkIdx = Index % PerChunk;
 
-		uint8_t* Chunk = (*reinterpret_cast<uint8_t***>(ObjectsArray))[ChunkIndex];
-		uint8_t* ItemPtr = reinterpret_cast<uint8_t*>(Chunk) + (InChunkIdx * FUObjectItemSize);
+		uint8_t* ChunkPtr = DecryptPtr(*reinterpret_cast<uint8_t**>(ObjectsArray));
+
+		uint8_t* Chunk = reinterpret_cast<uint8_t**>(ChunkPtr)[ChunkIndex];
+		uint8_t* ItemPtr = Chunk + (InChunkIdx * FUObjectItemSize);
 
 		return *reinterpret_cast<void**>(ItemPtr + FUObjectItemOffset);
 	};

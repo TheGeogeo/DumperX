@@ -238,16 +238,20 @@ DWORD MainThread(HMODULE Module)
 	Generator::Generate<IDAMappingGenerator>();
 	Generator::Generate<DumpspaceGenerator>();
 
-	auto DumpFinishTime = std::chrono::high_resolution_clock::now();
-
-	std::chrono::duration<double, std::milli> DumpTime = DumpFinishTime - DumpStartTime;
-
-	Log::Milestone(Log::ELevel::Success, std::format("Generating SDK took ({:.1f}ms)", DumpTime.count()));
-
-	if (Settings::Debug::bExecuteSDKTestScript)
+	/* Nothing was generated: the folder error is repeated by the issue summary below, and the SDK test script has nothing to test. */
+	if (!Generator::HasDumperFolderSetupFailed())
 	{
-		/* Executes a python script to test if the SDK compiles correctly. */
-		CppGenerator::ExecuteSDKCompilationTestScript();
+		auto DumpFinishTime = std::chrono::high_resolution_clock::now();
+
+		std::chrono::duration<double, std::milli> DumpTime = DumpFinishTime - DumpStartTime;
+
+		Log::Milestone(Log::ELevel::Success, std::format("Generating SDK took ({:.1f}ms)", DumpTime.count()));
+
+		if (Settings::Debug::bExecuteSDKTestScript)
+		{
+			/* Executes a python script to test if the SDK compiles correctly. */
+			CppGenerator::ExecuteSDKCompilationTestScript();
+		}
 	}
 
 	Log::WriteIssueSummary();

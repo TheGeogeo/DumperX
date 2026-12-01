@@ -47,10 +47,14 @@ private:
     static inline fs::path DumperFolder;
     static inline bool bDumpedGObjects = false;
 	static inline bool bDumepdEditorOnlyMetadata = false;
+    static inline bool bDumperFolderSetupFailed = false; // SetupDumperFolder() failed: it is not retried and no generator runs
 
 public:
     static void InitEngineCore();
     static void InitInternal();
+
+    /* True once the output folder could not be prepared: no generator ran. It stays true, the setup is not retried. */
+    static bool HasDumperFolderSetupFailed() { return bDumperFolderSetupFailed; }
 
 private:
     static bool SetupDumperFolder();
@@ -62,10 +66,16 @@ public:
     template<GeneratorImplementation GeneratorType>
     static void Generate() 
     { 
+        if (bDumperFolderSetupFailed)
+            return;
+
         if (DumperFolder.empty())
         {
             if (!SetupDumperFolder())
+            {
+                bDumperFolderSetupFailed = true;
                 return;
+            }
 
             Log::FStep DumpStep("GObjects-Dump");
 
