@@ -37,6 +37,8 @@ A C++ SDK that compiles into your own DLL. See [Using the SDK](using-the-sdk.md)
 | `PropertyFixup.hpp`, `NameCollisions.inl` | Support files included by the SDK. |
 | `Assertions.inl` | `static_assert`s on struct sizes, alignments and member offsets, grouped in macros. |
 
+When packages have the same name, even with a different letter case, all but one get a numbered suffix in their file names, such as `SDK/<Package>_0_classes.hpp`.
+
 Every generated type keeps the size, alignment and member offsets of the game, with explicit padding where the engine leaves gaps.
 
 ## Mappings
