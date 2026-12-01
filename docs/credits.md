@@ -2,7 +2,7 @@
 
 ## Original project
 
-DumperX is a fork of [Dumper-7](https://github.com/Encryqed/Dumper-7), the original dumper created by [Fischsalat](https://github.com/Fischsalat) and developed with the help of [its contributors](https://github.com/Encryqed/Dumper-7/graphs/contributors). The credit for the dumper itself goes to them.
+DumperX is a fork of [Dumper-7](https://github.com/Encryqed/Dumper-7), the original dumper created by [Fischsalat](https://github.com/Fischsalat) & [Encryqed](https://github.com/Encryqed) and developed with the help of [its contributors](https://github.com/Encryqed/Dumper-7/graphs/contributors). The credit for the dumper itself goes to them.
 
 DumperX is my own vision of this dumper, and it may evolve in directions that Fischsalat does not intend for Dumper-7. The two projects stay connected:
 
