@@ -1,3 +1,7 @@
+#include <algorithm>
+#include <cctype>
+#include <unordered_set>
+
 #include "Unreal/ObjectArray.h"
 
 #include "Managers/PackageManager.h"
@@ -397,6 +401,27 @@ void PackageManager::InitNames()
 
 		if (!bWasInserted) [[unlikely]]
 			Info.CollisionCount = UniquePackageNameTable[Name].GetCollisionCount().CollisionCount;
+	}
+
+	/*
+	* The files of a package are named after it, and file systems that ignore case (Windows) would merge the files of packages
+	* whose names differ only by case, such as "BP_KeyPad" and "BP_Keypad". Such a package gets a suffix, like a duplicated name.
+	*/
+	std::unordered_set<std::string> LowerCaseNames;
+	LowerCaseNames.reserve(PackageInfos.size());
+
+	for (auto& [PackageIdx, Info] : PackageInfos)
+	{
+		auto GetLowerCaseName = [&Info]()
+		{
+			std::string Name = PackageInfoHandle(Info).GetName();
+			std::transform(Name.begin(), Name.end(), Name.begin(), [](unsigned char C) { return static_cast<char>(std::tolower(C)); });
+
+			return Name;
+		};
+
+		while (!LowerCaseNames.insert(GetLowerCaseName()).second)
+			Info.CollisionCount++;
 	}
 }
 
