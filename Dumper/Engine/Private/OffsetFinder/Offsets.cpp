@@ -196,12 +196,6 @@ void Off::InSDK::World::InitGWorld()
 /* FText */
 void Off::InSDK::Text::InitTextOffsets()
 {
-	if (Off::InSDK::ProcessEvent::PEIndex < 0)
-	{
-		Log::Warning("ProcessEvent was not found, the FText offsets are not searched!");
-		return;
-	}
-
 	auto IsValidPtr = [](void* a) -> bool
 	{
 		return !Platform::IsBadReadPtr(a) /* && (uintptr_t(a) & 0x1) == 0*/; // realistically, there wont be any pointers to unaligned memory
@@ -240,6 +234,12 @@ void Off::InSDK::Text::InitTextOffsets()
 
 	Off::InSDK::Text::TextSize = FTextSize;
 
+	/* The size above is read from reflection. Only the search below calls ProcessEvent: without it, the two offsets inside FText stay unknown. */
+	if (Off::InSDK::ProcessEvent::PEIndex < 0)
+	{
+		Log::Warning("ProcessEvent was not found, the FText offsets are not searched!");
+		return;
+	}
 
 	/* Allocate and zero-initialize ParamStruct */
 #pragma warning(disable: 6255)
