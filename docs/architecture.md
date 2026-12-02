@@ -10,7 +10,7 @@ DumperX runs inside the game process. It reads the engine's reflection system di
 flowchart LR
     A[DllMain] --> B[Logger and<br>DumperX.ini]
     B --> C{Mode}
-    C -- normal --> D[Engine core]
+    C -- normal --> D[Engine core<br>+ one capture]
     C -- multi-capture --> E[Engine core<br>+ captures]
     D --> F[Analysis]
     E --> F
@@ -60,7 +60,7 @@ The results land in the `Off::` namespace ([`Offsets.h`](../Dumper/Engine/Public
 
 ### 3. Analysis
 
-`Generator::InitInternal()` builds the information that every generator shares:
+`Generator::InitInternal()` runs on the copies of the capture (see [Capture](#capture)) and builds the information that every generator shares:
 
 | Manager | Role |
 | --- | --- |
@@ -73,7 +73,7 @@ The [wrappers](../Dumper/Generator/Public/Wrappers) give generators one interfac
 
 ### 4. Generation
 
-`Generator::Generate<T>()` prepares the output folder, writes the GObjects dumps once, then runs one generator. A generator is a class with static members that satisfies the `GeneratorImplementation` concept in [`Generator.h`](../Dumper/Generator/Public/Generators/Generator.h): folder names, predefined members, and a `Generate()` function.
+The output folder and the GObjects dumps are prepared once, by `Generator::SetupDumperFolderAndDumpObjects()`: a normal dump calls it itself before the switch to the copies, multi-capture leaves it to the first `Generator::Generate<T>()`. Each `Generate<T>()` then runs one generator. A generator is a class with static members that satisfies the `GeneratorImplementation` concept in [`Generator.h`](../Dumper/Generator/Public/Generators/Generator.h): folder names, predefined members, and a `Generate()` function.
 
 | Generator | Output |
 | --- | --- |
@@ -84,9 +84,15 @@ The [wrappers](../Dumper/Generator/Public/Wrappers) give generators one interfac
 
 To add an output format, write a class that satisfies the concept and call `Generator::Generate<YourGenerator>()` in `main.cpp`. See [Output files](output.md) for what each generator writes.
 
-## Multi-capture
+## Capture
 
-[`Snapshot.cpp`](../Dumper/Engine/Private/Unreal/Snapshot.cpp) copies the reflection objects of the current game state into memory owned by the dumper, and rewrites the pointers inside each copy so that they point to other copies. When the user asks for generation, `Snapshot::Activate()` makes `ObjectArray` iterate these copies instead of the game's GObjects. Because the copies have the same layout as the game's objects, the analysis and the generators run unchanged.
+[`Snapshot.cpp`](../Dumper/Engine/Private/Unreal/Snapshot.cpp) copies the reflection objects of the current game state into memory owned by the dumper, and rewrites the pointers inside each copy so that they point to other copies. `Snapshot::Activate()` makes `ObjectArray` iterate these copies instead of the game's GObjects. Because the copies have the same layout as the game's objects, the analysis and the generators run unchanged.
+
+A normal dump takes one capture right after the engine core, writes the object listings from the live objects, activates the copies, then runs the analysis and the generators. Multi-capture takes a capture on each key press and activates the copies when the user asks for generation.
+
+## Error boundary
+
+`main.cpp` runs the whole dump inside one boundary on the dumper thread. A memory fault or an uncaught C++ exception on that thread stops the dump with an error and unwinds the stack, so files are closed and locks released, and the game keeps running. The `__try` helpers that read the game handle their own faults first.
 
 ## Logging
 

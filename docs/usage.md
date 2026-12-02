@@ -24,6 +24,18 @@ Set `MultiCapture=0` in [`DumperX.ini`](configuration.md) to skip the question a
 
 Keys are read globally, so they work whether the game window has the focus or not.
 
+## Normal dump
+
+A normal dump copies the reflection data of the game into the dumper's memory first, then generates the SDK from the copies, so the game can change while the SDK is written. Only the engine search, the copy, the game name and version, and the object listings (`GObjects-Dump.txt` and `GObjects-Dump-WithProperties.txt`) read the live game.
+
+Run it when the game is stable, not during a loading screen or a map transition: an object the game frees during the dump cannot be read. The dump then reacts in one of three ways:
+
+- An object freed during the copy, or still loading, is copied incomplete. The dump warns and goes on; the types of these objects may be incomplete in the SDK. Dump again once the game is stable.
+- An object freed while an object listing is written is left out of that listing. The dump warns with the number of missing objects and goes on.
+- Any other failure stops the dump with an error. The output of this run is incomplete, and the game keeps running. Dump again once the game is stable.
+
+Each message is explained in [Troubleshooting](troubleshooting.md#dump-warnings-and-errors).
+
 ## Multi-capture
 
 Many Blueprint classes exist in memory only while the map that uses them is loaded, so a single dump misses them. Multi-capture combines several game states into one SDK:

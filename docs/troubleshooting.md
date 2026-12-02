@@ -73,6 +73,17 @@ Symptom: `GWorld was not found!`, or `UWorld::GetWorld()` returns a wrong world 
 | `Property class '...' has the cast flags ... (modified engine), its kind is taken from its name.` | The game's engine moved the type flags of a property kind. The dumper corrects them; no action needed. |
 | `FFieldClass::SuperClass could not be verified, ...` | Property kinds added in UE5 are identified without their parent classes. Usually harmless. |
 
+## Dump warnings and errors
+
+A dump reads the live game for a short time, and the game can free objects meanwhile. The dumper reports it instead of crashing the game.
+
+| Message | Meaning and action |
+| --- | --- |
+| `N captured objects are incomplete (N still loading, N freed during the capture): their types may be incomplete in the SDK. Dump again once the game is stable.` | Some objects were still loading or were freed while the dumper copied them. Dump again, with the game on a map or the main menu and not in a loading screen or a map transition. |
+| `N object(s) could not be read and are missing from GObjects-Dump.txt: the game freed them during the dump.` | The listing lacks these objects. The SDK is not affected. Dump again once the game is stable if you need the full listing. |
+| `N object(s) could not be read and are missing from GObjects-Dump-WithProperties.txt: the game freed them during the dump.` | The same, for the listing with properties. |
+| `The dump stopped on ...: the output of this run is incomplete. Dump again once the game is stable; if it happens again, report it with this log.` | A memory fault (for example `an access violation reading 0x... at <module>+0x...`) or a C++ exception (`the error "..."`, `an unknown C++ exception`) stopped the dump. The game keeps running and no success line is printed. Dump again once the game is stable. If it happens again, [report it](#reporting-issues) with the log: the module and offset tell whether the fault is in DumperX or in game code. |
+
 ## The game crashes during the dump
 
 1. Set `LogFilePath` in [`DumperX.ini`](configuration.md): the log keeps every line up to the crash.

@@ -61,4 +61,4 @@ Every generated type keeps the size, alignment and member offsets of the game, w
 | `GObjects-Dump-WithProperties.txt` | The same, plus each property's offset, class and name. UE4.25 and later only. |
 | `Metadata.json` | Editor-only property metadata. Written only for editor builds of a game. |
 
-In [multi-capture](usage.md#multi-capture) mode, the addresses in the GObjects dumps are those of the captured copies in the dumper's memory, not of the game's objects.
+In a [normal dump](usage.md#normal-dump), the GObjects dumps list the live objects of the game, with their game addresses. In [multi-capture](usage.md#multi-capture) mode, they list the captured copies, and the addresses are those of the copies in the dumper's memory, not of the game's objects.
