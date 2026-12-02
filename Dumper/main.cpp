@@ -1,4 +1,6 @@
 #include <Windows.h>
+#include <eh.h>
+#include <exception>
 #include <iostream>
 #include <chrono>
 #include <fstream>
@@ -193,11 +195,9 @@ static void CaptureForNormalDump()
 	}
 }
 
-DWORD MainThread(HMODULE Module)
+/* Every step of a dump. Runs inside the error boundary of MainThread. */
+static void Dump()
 {
-	Log::Init();
-	std::cerr << std::boolalpha << std::hex; // Format of the lines still written to std::cerr, which the logger captures
-
 	Settings::Config::Load();
 	Log::OpenFile(Settings::Config::LogFilePath);
 
@@ -278,6 +278,92 @@ DWORD MainThread(HMODULE Module)
 			CppGenerator::ExecuteSDKCompilationTestScript();
 		}
 	}
+}
+
+/* A hardware exception (access violation, ...) of the dumper thread, thrown as a C++ exception by TranslateHardwareException(). */
+struct FHardwareException
+{
+	unsigned int Code;
+	const void* InstructionAddress;
+	bool bHasAccessInfo;
+	ULONG_PTR AccessType; // 0 read, 1 write, 8 execute
+	ULONG_PTR DataAddress;
+};
+
+static void TranslateHardwareException(unsigned int Code, EXCEPTION_POINTERS* Pointers)
+{
+	const EXCEPTION_RECORD* Record = Pointers->ExceptionRecord;
+	const bool bHasAccessInfo = Code == EXCEPTION_ACCESS_VIOLATION && Record->NumberParameters >= 2;
+
+	throw FHardwareException{ Code, Record->ExceptionAddress, bHasAccessInfo, bHasAccessInfo ? Record->ExceptionInformation[0] : 0, bHasAccessInfo ? Record->ExceptionInformation[1] : 0 };
+}
+
+/* "<module>+0x<offset>": tells whether the fault is in DumperX or in game code called through ProcessEvent. */
+static std::string GetCodeLocation(const void* Address)
+{
+	HMODULE CodeModule = nullptr;
+	char ModulePath[MAX_PATH] = {};
+
+	if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<LPCSTR>(Address), &CodeModule)
+		&& GetModuleFileNameA(CodeModule, ModulePath, MAX_PATH) != 0)
+	{
+		const std::string_view Path = ModulePath;
+		return std::format("{}+0x{:X}", Path.substr(Path.find_last_of('\\') + 1), reinterpret_cast<uintptr_t>(Address) - reinterpret_cast<uintptr_t>(CodeModule));
+	}
+
+	return std::format("0x{:X}", reinterpret_cast<uintptr_t>(Address));
+}
+
+/*
+* Error boundary: an exception in any step of the dump, a memory fault included, stops the dump here instead of terminating the game.
+* Unwinding closes the files and releases the locks of the steps in between (/EHa). The translator is set for this thread only, so the
+* game's threads are not affected, and the __try helpers (TryCopy, TryRead) still handle their own faults first.
+*/
+static void DumpWithinErrorBoundary()
+{
+	const _se_translator_function PreviousTranslator = _set_se_translator(TranslateHardwareException);
+
+	std::string Failure;
+
+	try
+	{
+		Dump();
+	}
+	catch (const FHardwareException& Exception)
+	{
+		const std::string Location = GetCodeLocation(Exception.InstructionAddress);
+
+		if (Exception.bHasAccessInfo)
+		{
+			const char* Access = Exception.AccessType == 0 ? "reading" : Exception.AccessType == 1 ? "writing" : "executing";
+			Failure = std::format("an access violation {} 0x{:X} at {}", Access, Exception.DataAddress, Location);
+		}
+		else
+		{
+			Failure = std::format("exception 0x{:08X} at {}", Exception.Code, Location);
+		}
+	}
+	catch (const std::exception& Exception)
+	{
+		Failure = std::format("the error \"{}\"", Exception.what());
+	}
+	catch (...)
+	{
+		Failure = "an unknown C++ exception";
+	}
+
+	_set_se_translator(PreviousTranslator);
+
+	if (!Failure.empty())
+		Log::Milestone(Log::ELevel::Error, std::format("The dump stopped on {}: the output of this run is incomplete. Dump again once the game is stable; if it happens again, report it with this log.", Failure));
+}
+
+DWORD MainThread(HMODULE Module)
+{
+	Log::Init();
+	std::cerr << std::boolalpha << std::hex; // Format of the lines still written to std::cerr, which the logger captures
+
+	DumpWithinErrorBoundary();
 
 	Log::WriteIssueSummary();
 	Log::Prompt("Press F6 to unload");

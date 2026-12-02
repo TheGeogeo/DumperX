@@ -22,6 +22,10 @@ if(MSVC)
     
     # Disable specific MSVC warnings
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /wd4819 /wd4251")
+
+    # Asynchronous exceptions (/EHa, as Dumper.vcxproj): the error boundary in main.cpp unwinds a memory fault, closing files and releasing locks
+    string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /EHa")
     
     # Enable intrinsics for XORSTR
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /arch:AVX2")

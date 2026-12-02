@@ -47,11 +47,12 @@ namespace Log
 	void SetProgressTotal(int32_t Total);
 	void AdvanceProgress();
 
-	/* Times a step and writes "<Label>  <duration>" when it ends. */
+	/* Times a step and writes "<Label>  <duration>" when it ends. Writes nothing when an exception ends it: the step did not succeed. */
 	class FStep
 	{
 	private:
 		std::chrono::steady_clock::time_point StartTime;
+		int NumUncaughtExceptions;
 
 	public:
 		explicit FStep(std::string_view Label);

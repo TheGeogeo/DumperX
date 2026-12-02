@@ -2,6 +2,7 @@
 
 #include <Windows.h>
 
+#include <exception>
 #include <fstream>
 #include <iostream>
 #include <mutex>
@@ -537,7 +538,7 @@ void Log::AdvanceProgress()
 }
 
 Log::FStep::FStep(std::string_view Label)
-	: StartTime(std::chrono::steady_clock::now())
+	: StartTime(std::chrono::steady_clock::now()), NumUncaughtExceptions(std::uncaught_exceptions())
 {
 	std::scoped_lock Lock(State.Mutex);
 
@@ -555,6 +556,10 @@ Log::FStep::~FStep()
 
 	State.bIsStepActive = false;
 	State.ProgressTotal = 0;
+
+	/* Unwound by an exception, a memory fault included: the error boundary in MainThread reports it. */
+	if (std::uncaught_exceptions() > NumUncaughtExceptions)
+		return;
 
 	WriteLine(ELevel::Success, std::format("{:<{}} {}", State.StepLabel, StepLabelWidth, FormatDuration(std::chrono::steady_clock::now() - StartTime)), true);
 }

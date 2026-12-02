@@ -16,6 +16,9 @@ target("DumperX")
 
     add_cxflags("/wd4244", "/wd4267", "/wd4369", "/wd4715")
 
+    -- Asynchronous exceptions (/EHa, as Dumper.vcxproj): the error boundary in main.cpp unwinds a memory fault, closing files and releasing locks
+    add_cxxflags("/EHa")
+
     add_links(
         "kernel32", "user32", "gdi32", "winspool", "comdlg32",
         "advapi32", "shell32", "ole32", "oleaut32", "uuid",
