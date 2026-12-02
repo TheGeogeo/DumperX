@@ -618,6 +618,63 @@ void ObjectArray::Init(int32 GObjectsOffset, int32 ElementsPerChunk, const FChun
 	ObjectArray::InitializeFUObjectItem(*reinterpret_cast<uint8_t**>(ChunksPtr));
 }
 
+namespace
+{
+	/* Appends the listing lines of one object, and of its properties if asked, to Out. */
+	void FormatObjectLines(std::string& Out, UEObject Object, bool bWithPathname, bool bWithProperties)
+	{
+		std::format_to(std::back_inserter(Out), "[{:08X}] {{{}}} {}\n", Object.GetIndex(), Object.GetAddress(), bWithPathname ? Object.GetPathName() : Object.GetFullName());
+
+		if (bWithProperties && Object.IsA(EClassCastFlags::Struct))
+		{
+			for (UEProperty Prop : Object.Cast<UEStruct>().GetProperties())
+			{
+				std::format_to(std::back_inserter(Out), "[{:08X}] {{{}}}     {} {}\n", Prop.GetOffset(), Prop.GetAddress(), Prop.GetPropClassName(), Prop.GetName());
+			}
+		}
+	}
+
+	/*
+	* The game can free an object while the listing reads it: the access violation is handled here, before the translator of the
+	* error boundary, and the temporaries of FormatObjectLines() are destroyed by the unwinding (/EHa). The game's memory is read
+	* while the arguments of a line are evaluated, so Out is never left in the middle of an append.
+	*/
+	bool TryFormatObjectLines(std::string& Out, UEObject Object, bool bWithPathname, bool bWithProperties)
+	{
+		__try
+		{
+			FormatObjectLines(Out, Object, bWithPathname, bWithProperties);
+			return true;
+		}
+		__except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
+		{
+			return false;
+		}
+	}
+
+	/* Writes the lines of every object an object at a time, skips the objects that fault. Returns the number skipped. */
+	int32 WriteObjectListing(std::ofstream& DumpStream, bool bWithPathname, bool bWithProperties)
+	{
+		std::string Lines;
+		int32 NumSkipped = 0;
+
+		for (UEObject Object : ObjectArray())
+		{
+			Lines.clear();
+
+			if (!TryFormatObjectLines(Lines, Object, bWithPathname, bWithProperties))
+			{
+				NumSkipped++;
+				continue;
+			}
+
+			DumpStream << Lines;
+		}
+
+		return NumSkipped;
+	}
+}
+
 void ObjectArray::DumpObjects(const fs::path& Path, bool bWithPathname)
 {
 	std::ofstream DumpStream(Path / "GObjects-Dump.txt");
@@ -626,19 +683,12 @@ void ObjectArray::DumpObjects(const fs::path& Path, bool bWithPathname)
 	DumpStream << (!Settings::Generator::GameVersion.empty() && !Settings::Generator::GameName.empty() ? (Settings::Generator::GameVersion + '-' + Settings::Generator::GameName) + "\n\n" : "");
 	DumpStream << "Count: " << Num() << "\n\n\n";
 
-	for (auto Object : ObjectArray())
-	{
-		if (!bWithPathname)
-		{
-			DumpStream << std::format("[{:08X}] {{{}}} {}\n", Object.GetIndex(), Object.GetAddress(), Object.GetFullName());
-		}
-		else
-		{
-			DumpStream << std::format("[{:08X}] {{{}}} {}\n", Object.GetIndex(), Object.GetAddress(), Object.GetPathName());
-		}
-	}
+	const int32 NumSkipped = WriteObjectListing(DumpStream, bWithPathname, false);
 
 	DumpStream.close();
+
+	if (NumSkipped > 0)
+		Log::Warning("{} object(s) could not be read and are missing from GObjects-Dump.txt: the game freed them during the dump.", NumSkipped);
 }
 
 void ObjectArray::DumpObjectsWithProperties(const fs::path& Path, bool bWithPathname)
@@ -649,27 +699,12 @@ void ObjectArray::DumpObjectsWithProperties(const fs::path& Path, bool bWithPath
 	DumpStream << (!Settings::Generator::GameVersion.empty() && !Settings::Generator::GameName.empty() ? (Settings::Generator::GameVersion + '-' + Settings::Generator::GameName) + "\n\n" : "");
 	DumpStream << "Count: " << Num() << "\n\n\n";
 
-	for (auto Object : ObjectArray())
-	{
-		if (!bWithPathname)
-		{
-			DumpStream << std::format("[{:08X}] {{{}}} {}\n", Object.GetIndex(), Object.GetAddress(), Object.GetFullName());
-		}
-		else
-		{
-			DumpStream << std::format("[{:08X}] {{{}}} {}\n", Object.GetIndex(), Object.GetAddress(), Object.GetPathName());
-		}
-
-		if (Object.IsA(EClassCastFlags::Struct))
-		{
-			for (UEProperty Prop : Object.Cast<UEStruct>().GetProperties())
-			{
-				DumpStream << std::format("[{:08X}] {{{}}}     {} {}\n", Prop.GetOffset(), Prop.GetAddress(), Prop.GetPropClassName(), Prop.GetName());
-			}
-		}
-	}
+	const int32 NumSkipped = WriteObjectListing(DumpStream, bWithPathname, true);
 
 	DumpStream.close();
+
+	if (NumSkipped > 0)
+		Log::Warning("{} object(s) could not be read and are missing from GObjects-Dump-WithProperties.txt: the game freed them during the dump.", NumSkipped);
 }
 
 
