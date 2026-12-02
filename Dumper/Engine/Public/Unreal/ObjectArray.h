@@ -44,6 +44,7 @@ public:
 
 	/* Makes Num(), GetByIndex() and the iterators use 'Objects' (nullptr: the game's GObjects). Used by Snapshot::Activate(). */
 	static void SetVirtualObjects(const std::vector<void*>* Objects);
+	static bool HasVirtualObjects() { return VirtualObjects != nullptr; }
 
 	static void Init(bool bScanAllMemory = false, const char* const ModuleName = Settings::General::DefaultModuleName);
 

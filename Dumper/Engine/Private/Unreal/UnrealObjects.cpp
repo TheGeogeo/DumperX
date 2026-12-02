@@ -460,6 +460,15 @@ std::string UEObject::GetCppName() const
 {
 	static UEClass ActorClass = nullptr;
 	static UEClass InterfaceClass = nullptr;
+	static bool bFoundInVirtualObjects = false;
+
+	/* Found again after Snapshot::Activate(): the game's classes are not the supers of the copies. */
+	if (bFoundInVirtualObjects != ObjectArray::HasVirtualObjects())
+	{
+		ActorClass = nullptr;
+		InterfaceClass = nullptr;
+		bFoundInVirtualObjects = ObjectArray::HasVirtualObjects();
+	}
 
 	if (ActorClass == nullptr)
 		ActorClass = ObjectArray::FindClassFast("Actor");

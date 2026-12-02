@@ -177,6 +177,22 @@ static void WaitForCaptures(bool bCaptureNow)
 	}
 }
 
+/* A normal dump generates from one capture: the game can free objects while the generators run. */
+static void CaptureForNormalDump()
+{
+	const auto CaptureStartTime = std::chrono::high_resolution_clock::now();
+	const Snapshot::FCaptureResult Result = Snapshot::Capture();
+	const std::chrono::duration<double, std::milli> CaptureTime = std::chrono::high_resolution_clock::now() - CaptureStartTime;
+
+	Log::Success("Captured {} objects ({} MB) in {:.0f}ms.", Result.NumObjects, Result.MemoryUsage / (1024 * 1024), CaptureTime.count());
+
+	if (Result.NumLoadingObjects > 0 || Result.NumFreedObjects > 0)
+	{
+		Log::Warning("{} captured objects are incomplete ({} still loading, {} freed during the capture): their types may be incomplete in the SDK. Dump again once the game is stable.",
+			Result.NumLoadingObjects + Result.NumFreedObjects, Result.NumLoadingObjects, Result.NumFreedObjects);
+	}
+}
+
 DWORD MainThread(HMODULE Module)
 {
 	Log::Init();
@@ -221,17 +237,26 @@ DWORD MainThread(HMODULE Module)
 
 		Log::Section("SDK");
 
-		{
-			Log::FStep AnalysisStep("Analysis");
-			Generator::InitInternal();
-		}
+		CaptureForNormalDump();
 
+		/* Calls game functions (ProcessEvent), so it runs on the game's objects before the switch to the captured copies. */
 		FetchGameNameAndVersion();
 	}
 
 	Log::Info("GameName: {}", Settings::Generator::GameName);
 	Log::Info("GameVersion: {}", Settings::Generator::GameVersion);
 	Log::Info("FolderName: {}", Settings::Generator::GameVersion + '-' + Settings::Generator::GameName);
+
+	/* The object listings list the game's objects with their addresses, so a normal dump writes them before the switch to the copies. */
+	if (!bUseMultiCapture)
+	{
+		Generator::SetupDumperFolderAndDumpObjects(); // On failure, no generator runs
+
+		Snapshot::Activate();
+
+		Log::FStep AnalysisStep("Analysis");
+		Generator::InitInternal();
+	}
 
 	Generator::Generate<CppGenerator>();
 	Generator::Generate<MappingGenerator>();

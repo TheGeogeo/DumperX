@@ -184,6 +184,40 @@ bool Generator::SetupDumperFolder()
 	return true;
 }
 
+bool Generator::SetupDumperFolderAndDumpObjects()
+{
+	if (bDumperFolderSetupFailed)
+		return false;
+
+	if (!DumperFolder.empty())
+		return true;
+
+	if (!SetupDumperFolder())
+	{
+		bDumperFolderSetupFailed = true;
+		return false;
+	}
+
+	Log::FStep DumpStep("GObjects-Dump");
+
+	if (!bDumpedGObjects)
+	{
+		bDumpedGObjects = true;
+		ObjectArray::DumpObjects(DumperFolder);
+
+		if (Settings::Internal::bUseFProperty)
+			ObjectArray::DumpObjectsWithProperties(DumperFolder);
+	}
+
+	if (!bDumepdEditorOnlyMetadata)
+	{
+		bDumepdEditorOnlyMetadata = true;
+		DumpEditorOnlyMetadata(DumperFolder);
+	}
+
+	return true;
+}
+
 bool Generator::SetupFolders(std::string& FolderName, fs::path& OutFolder)
 {
 	fs::path Dummy;

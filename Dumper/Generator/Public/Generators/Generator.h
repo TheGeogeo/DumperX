@@ -56,6 +56,13 @@ public:
     /* True once the output folder could not be prepared: no generator ran. It stays true, the setup is not retried. */
     static bool HasDumperFolderSetupFailed() { return bDumperFolderSetupFailed; }
 
+    /*
+    * Prepares the output folder and writes the object listings and the editor-only metadata into it, once. The first Generate() calls it;
+    * a normal dump calls it before Snapshot::Activate(), because the listings show the game's objects and the copies have no metadata.
+    * Returns false if the folder could not be prepared.
+    */
+    static bool SetupDumperFolderAndDumpObjects();
+
 private:
     static bool SetupDumperFolder();
 
@@ -66,34 +73,8 @@ public:
     template<GeneratorImplementation GeneratorType>
     static void Generate() 
     { 
-        if (bDumperFolderSetupFailed)
+        if (!SetupDumperFolderAndDumpObjects())
             return;
-
-        if (DumperFolder.empty())
-        {
-            if (!SetupDumperFolder())
-            {
-                bDumperFolderSetupFailed = true;
-                return;
-            }
-
-            Log::FStep DumpStep("GObjects-Dump");
-
-            if (!bDumpedGObjects)
-            {
-                bDumpedGObjects = true;
-                ObjectArray::DumpObjects(DumperFolder);
-
-                if (Settings::Internal::bUseFProperty)
-                    ObjectArray::DumpObjectsWithProperties(DumperFolder);
-            }
-
-            if (!bDumepdEditorOnlyMetadata)
-            {
-                bDumepdEditorOnlyMetadata = true;
-                DumpEditorOnlyMetadata(DumperFolder);
-            }
-        }
 
         if (!SetupFolders(GeneratorType::MainFolderName, GeneratorType::MainFolder, GeneratorType::SubfolderName, GeneratorType::Subfolder))
             return;
